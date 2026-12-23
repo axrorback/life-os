@@ -42,7 +42,7 @@ class RecurringTaskSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         def value(name):
-            return attrs.get(name, getattr(self.instance, name, None))
+            return attrs.get(name, getattr(self.instance or RecurringTask(), name))
 
         if value("frequency") == RecurringTask.Frequency.WEEKLY and not value("weekdays"):
             raise serializers.ValidationError({"weekdays": "Choose at least one weekday."})

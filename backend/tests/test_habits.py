@@ -106,3 +106,8 @@ def test_goal_is_achieved_at_its_target(api):
     done = api.patch(f"{URL}goals/{goal['id']}/", {"current": 12}).data
     assert (done["status"], done["progress"]) == ("achieved", 100) and done["achieved_at"]
     assert api.patch(f"{URL}goals/{goal['id']}/", {"current": 3}).data["status"] == "active"
+
+
+def test_only_a_name_and_a_start_date_are_needed(api):
+    created = api.post(URL, {"name": "Read", "start_date": "2026-03-01"})
+    assert created.status_code == 201 and created.data["tracking"] == "boolean"

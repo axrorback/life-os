@@ -15,7 +15,7 @@ class HabitSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         def value(name):
-            return attrs.get(name, getattr(self.instance, name, None))
+            return attrs.get(name, getattr(self.instance or Habit(), name))
 
         if value("frequency") == Habit.Frequency.WEEKDAYS and not value("weekdays"):
             raise serializers.ValidationError({"weekdays": "Choose at least one weekday."})
