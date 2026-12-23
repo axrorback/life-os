@@ -1,0 +1,26 @@
+# secrets
+.env
+.env.*
+!.env.example
+# python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+# node
+node_modules/
+dist/
+*.tsbuildinfo
+# runtime data
+/data/
+/backend/media/
+/backend/staticfiles/
+/backend/var/
+*.dump
+*.log
+.DS_Store
+.idea/
+.vscode/
