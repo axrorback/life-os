@@ -1,0 +1,49 @@
+x-prod: &prod
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+services:
+  postgres:
+    <<: *prod
+  redis:
+    <<: *prod
+  django-api:
+    <<: *prod
+    build: { target: prod }
+    image: mylifeos-backend
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+  celery-worker:
+    <<: *prod
+    build: { target: prod }
+    image: mylifeos-backend
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+  celery-beat:
+    <<: *prod
+    build: { target: prod }
+    image: mylifeos-backend
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+  telegram-bot:
+    <<: *prod
+    build: { target: prod }
+    image: mylifeos-bot
+  react-web:
+    <<: *prod
+    build: { target: prod }
+    image: mylifeos-web
+    environment:
+      MAX_UPLOAD_MB: ${IMPORT_MAX_UPLOAD_MB:-200}
+      NGINX_ENVSUBST_FILTER: ^MAX_UPLOAD_MB$$
+    ports:
+      # Loopback by default: a TLS proxy on the host forwards to it (docs/deployment.md).
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

@@ -1,0 +1,33 @@
+x-backend-dev: &backend-dev
+  build: { target: dev }
+  image: mylifeos-backend-dev
+  environment:
+    DJANGO_SETTINGS_MODULE: config.settings.dev
+  volumes:
+    - ./backend:/app
+
+services:
+  django-api:
+    <<: *backend-dev
+    command: ["dev"]
+    ports: ["127.0.0.1:8000:8000"]
+  celery-worker:
+    <<: *backend-dev
+  celery-beat:
+    <<: *backend-dev
+  telegram-bot:
+    build: { target: dev }
+    image: mylifeos-bot-dev
+    volumes:
+      - ./bot:/app
+    # Off until you have a test bot: docker compose --profile bot up
+    profiles: [bot]
+  react-web:
+    build: { target: dev }
+    image: mylifeos-web-dev
+    environment:
+      API_PROXY: http://django-api:8000
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    ports: ["127.0.0.1:5173:5173"]

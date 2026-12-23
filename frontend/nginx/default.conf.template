@@ -1,0 +1,56 @@
+# Keep the scheme that an outer proxy reports, or Django would build http:// links behind TLS.
+map $http_x_forwarded_proto $outer_scheme {
+    default $scheme;
+    https   https;
+}
+
+server {
+    listen 80;
+    server_name _;
+    server_tokens off;
+    root /usr/share/nginx/html;
+    client_max_body_size ${MAX_UPLOAD_MB}m;
+
+    # Docker's DNS, asked again while running: a recreated container gets a new address.
+    resolver 127.0.0.11 valid=10s;
+    set $api http://django-api:8000;
+    set $bot http://telegram-bot:8081;
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $outer_scheme;
+    proxy_read_timeout 120s;
+
+    location = /healthz {
+        access_log off;
+        return 200 "ok\n";
+    }
+
+    location /api/ {
+        proxy_pass $api;
+    }
+
+    location /static/ {
+        proxy_pass $api;
+    }
+
+    location = /telegram/webhook {
+        proxy_pass $bot;
+    }
+
+    location /assets/ {
+        include /etc/nginx/headers.conf;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        try_files $uri =404;
+    }
+
+    location / {
+        include /etc/nginx/headers.conf;
+        add_header Cache-Control "no-cache";
+        try_files $uri /index.html;
+    }
+}

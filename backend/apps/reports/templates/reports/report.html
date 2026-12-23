@@ -1,0 +1,136 @@
+{% load report_format %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MyLife OS {{ report.type }} report</title>
+<style>
+  @page {
+    size: A4; margin: 20mm 17mm 18mm;
+    @bottom-left { content: "MyLife OS"; font: 8pt "Noto Sans", "DejaVu Sans", sans-serif; color: #666; }
+    @bottom-right { content: counter(page) " / " counter(pages); font: 8pt "Noto Sans", "DejaVu Sans", sans-serif; color: #666; }
+  }
+  * { box-sizing: border-box; }
+  body { font: 9.5pt/1.45 "Noto Sans", "DejaVu Sans", sans-serif; color: #191919; margin: 0; }
+  header { border-bottom: 2px solid #191919; padding-bottom: 8mm; margin-bottom: 7mm; }
+  h1 { font-size: 22pt; line-height: 1.15; margin: 0 0 2mm; letter-spacing: -.02em; }
+  header p { margin: 0; color: #555; }
+  h2 { font-size: 12.5pt; margin: 9mm 0 3mm; break-after: avoid; }
+  h3 { font-size: 9.5pt; margin: 4mm 0 1.5mm; break-after: avoid; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-weight: 600; font-size: 8pt; color: #555; border-bottom: 1px solid #191919; padding: 1.4mm 2mm 1.4mm 0; }
+  td { border-bottom: 1px solid #e4e4e4; padding: 1.5mm 2mm 1.5mm 0; vertical-align: top; }
+  tr { break-inside: avoid; }
+  .n { text-align: right; font-variant-numeric: tabular-nums; padding-right: 0; padding-left: 3mm; white-space: nowrap; }
+  .stats { display: flex; flex-wrap: wrap; border-top: 1px solid #e4e4e4; }
+  .stats div { width: 25%; padding: 3mm 3mm 3mm 0; border-bottom: 1px solid #e4e4e4; }
+  .stats b { display: block; font-size: 16pt; line-height: 1.2; }
+  .stats span, .muted { color: #555; font-size: 8.5pt; }
+  .chart { width: 100%; height: auto; }
+  figure { margin: 0 0 4mm; break-inside: avoid; }
+  figcaption { font-weight: 600; margin-bottom: 1mm; }
+  .note { margin: 0 0 3mm; white-space: pre-line; }
+</style>
+</head>
+<body>
+<header>
+  <h1>{{ report.type|capfirst }} report</h1>
+  <p>{{ report.start|date:"j F Y" }}{% if report.start != report.end %} – {{ report.end|date:"j F Y" }}{% endif %} · {{ owner }}</p>
+  <p>Generated {{ generated_at|date:"j F Y, H:i" }} ({{ timezone }})</p>
+</header>
+
+<section>
+  <h2 style="margin-top:0">Summary</h2>
+  <div class="stats">
+    <div><b>{{ summary.activities }}</b><span>Activities</span></div>
+    <div><b>{{ summary.tracked_seconds|duration }}</b><span>Recorded time</span></div>
+    <div><b>{{ summary.tasks_completed }}</b><span>Tasks completed</span></div>
+    <div><b>{{ summary.contributions }}</b><span>GitHub contributions</span></div>
+    <div><b>{{ summary.productivity|rate }}</b><span>Productivity</span></div>
+    <div><b>{{ summary.plan_rate|rate }}</b><span>Plan completed</span></div>
+    <div><b>{{ summary.habit_rate|rate }}</b><span>Habits kept</span></div>
+    <div><b>{{ prayer_rate|rate }}</b><span>Prayers completed</span></div>
+  </div>
+  <p class="muted">Productivity is the mean of the completion rates available for due tasks, habits and planned items. “–” means nothing was recorded.</p>
+</section>
+
+{% if not single_day %}
+<section>
+  <h2>Trends by {{ granularity }}</h2>
+  <figure><figcaption>Productivity</figcaption>{{ charts.productivity|safe }}</figure>
+  <figure><figcaption>Activities</figcaption>{{ charts.activities|safe }}</figure>
+</section>
+{% endif %}
+
+<section>
+  <h2>Completed tasks ({{ completed_total }})</h2>
+  {% if completed_tasks %}
+  <table><thead><tr><th>Task</th><th>Project</th><th class="n">Completed</th></tr></thead><tbody>
+    {% for task in completed_tasks %}<tr><td>{{ task.title }}</td><td>{{ task.project.name|default:"–" }}</td><td class="n">{{ task.completed_at|date:"j M, H:i" }}</td></tr>{% endfor %}
+  </tbody></table>
+  {% if completed_total > completed_tasks|length %}<p class="muted">Showing the first {{ completed_tasks|length }}.</p>{% endif %}
+  {% else %}<p class="muted">No tasks were completed in this period.</p>{% endif %}
+
+  <h2>Incomplete tasks ({{ incomplete_total }})</h2>
+  {% if incomplete_tasks %}
+  <table><thead><tr><th>Task</th><th>Project</th><th class="n">Due</th></tr></thead><tbody>
+    {% for task in incomplete_tasks %}<tr><td>{{ task.title }}</td><td>{{ task.project.name|default:"–" }}</td><td class="n">{{ task.due_date|date:"j M Y" }}</td></tr>{% endfor %}
+  </tbody></table>
+  {% if incomplete_total > incomplete_tasks|length %}<p class="muted">Showing the first {{ incomplete_tasks|length }}.</p>{% endif %}
+  {% else %}<p class="muted">Nothing due in this period is still open.</p>{% endif %}
+</section>
+
+<section>
+  <h2>Habits</h2>
+  {% if habits %}
+  <table><thead><tr><th>Habit</th><th class="n">Kept</th><th class="n">Rate</th><th class="n">Current streak</th><th class="n">Longest streak</th></tr></thead><tbody>
+    {% for row in habits %}<tr><td>{{ row.habit.name }}</td><td class="n">{{ row.completion.done }} / {{ row.completion.expected }}</td><td class="n">{{ row.completion.rate|rate }}</td><td class="n">{{ row.streak.current }} {{ row.unit }}</td><td class="n">{{ row.streak.longest }} {{ row.unit }}</td></tr>{% endfor %}
+  </tbody></table>
+  {% else %}<p class="muted">No habits were tracked in this period.</p>{% endif %}
+</section>
+
+<section>
+  <h2>Prayers</h2>
+  <table><thead><tr><th>Prayer</th><th class="n">On time</th><th class="n">Late</th><th class="n">Missed</th><th class="n">Not recorded</th><th class="n">Rate</th><th class="n">Streak</th></tr></thead><tbody>
+    {% for row in prayers %}<tr><td>{{ row.label }}</td><td class="n">{{ row.on_time }}</td><td class="n">{{ row.late }}</td><td class="n">{{ row.missed }}</td><td class="n">{{ row.unrecorded }}</td><td class="n">{{ row.rate|rate }}</td><td class="n">{{ row.streak.current }} d</td></tr>{% endfor %}
+  </tbody></table>
+  <p class="muted">Qazo balance at generation: {{ qazo_total }}. Streaks are also as of generation.</p>
+  {% if not single_day %}<figure><figcaption>Prayers completed</figcaption>{{ charts.prayers|safe }}</figure>{% endif %}
+</section>
+
+<section>
+  <h2>GitHub and projects</h2>
+  <p>{{ summary.contributions }} contributions, including {{ commits_total }} synced commit{{ commits_total|pluralize }}.</p>
+  {% if not single_day %}<figure><figcaption>GitHub contributions</figcaption>{{ charts.contributions|safe }}</figure>{% endif %}
+  {% if distribution.projects %}
+  <table><thead><tr><th>Project</th><th class="n">Activities</th><th class="n">Commits</th><th class="n">Tasks</th><th class="n">Recorded time</th></tr></thead><tbody>
+    {% for row in distribution.projects %}<tr><td>{{ row.name }}</td><td class="n">{{ row.activities }}</td><td class="n">{{ row.commits }}</td><td class="n">{{ row.tasks_completed }}</td><td class="n">{{ row.tracked_seconds|duration }}</td></tr>{% endfor %}
+  </tbody></table>
+  {% else %}<p class="muted">No activity was linked to a project.</p>{% endif %}
+</section>
+
+<section>
+  <h2>Daily planning</h2>
+  {% if plans %}
+  <table><thead><tr><th>Day</th><th class="n">Planned</th><th class="n">Done</th><th class="n">Missed</th><th class="n">Moved</th><th class="n">Rate</th></tr></thead><tbody>
+    {% for row in plans %}<tr><td>{{ row.plan.date|date:"D, j M Y" }}</td><td class="n">{{ row.planned }}</td><td class="n">{{ row.done }}</td><td class="n">{{ row.missed }}</td><td class="n">{{ row.moved }}</td><td class="n">{{ row.rate|rate }}</td></tr>{% endfor %}
+  </tbody></table>
+  {% else %}<p class="muted">No daily plans in this period.</p>{% endif %}
+</section>
+
+<section>
+  <h2>Goals</h2>
+  {% if goals %}
+  <table><thead><tr><th>Goal</th><th>Status</th><th class="n">Progress</th><th class="n">Target date</th></tr></thead><tbody>
+    {% for goal in goals %}<tr><td>{{ goal.title }}</td><td>{{ goal.status|capfirst }}</td><td class="n">{{ goal.current.normalize|floatformat }} / {{ goal.target.normalize|floatformat }} {{ goal.unit }}</td><td class="n">{{ goal.target_date|date:"j M Y"|default:"–" }}</td></tr>{% endfor %}
+  </tbody></table>
+  {% else %}<p class="muted">No active goals.</p>{% endif %}
+</section>
+
+{% if notes %}
+<section>
+  <h2>Notes</h2>
+  {% for note in notes %}<h3>{{ note.date|date:"j M Y" }} · {{ note.source }}</h3><p class="note">{{ note.text }}</p>{% endfor %}
+</section>
+{% endif %}
+</body>
+</html>

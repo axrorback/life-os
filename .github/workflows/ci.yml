@@ -1,0 +1,114 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  POSTGRES_HOST: 127.0.0.1
+  POSTGRES_PASSWORD: ci
+  REDIS_URL: redis://127.0.0.1:6379
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    services: &services
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_DB: mylifeos, POSTGRES_USER: mylifeos, POSTGRES_PASSWORD: ci }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U mylifeos" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:8-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: backend/requirements*.txt }
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 fonts-dejavu-core
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check . && ruff format --check .
+      - run: python manage.py makemigrations --check --dry-run
+      - run: python -m pytest -q
+      - name: The committed OpenAPI file matches the code
+        run: python manage.py spectacular --file /tmp/openapi.yml && diff -u ../docs/openapi.yml /tmp/openapi.yml
+
+  bot:
+    runs-on: ubuntu-24.04
+    services: *services
+    env:
+      BOT_SERVICE_TOKEN: ci-service-token
+      OWNER_EMAIL: owner@example.com
+      OWNER_PASSWORD: ci-only-password-1
+      THROTTLE_LOGIN: 1000/min
+      E2E_API_URL: http://127.0.0.1:8000
+      E2E_EMAIL: owner@example.com
+      E2E_PASSWORD: ci-only-password-1
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: "**/requirements*.txt" }
+      - run: python -m venv /tmp/api && /tmp/api/bin/pip install -r backend/requirements.txt
+      - run: pip install -r bot/requirements-dev.txt
+      - run: ruff check . && ruff format --check .
+        working-directory: bot
+      - name: Start the real API
+        working-directory: backend
+        run: |
+          /tmp/api/bin/python manage.py migrate --noinput
+          /tmp/api/bin/python manage.py ensure_owner
+          nohup /tmp/api/bin/python manage.py runserver 127.0.0.1:8000 --noreload > /tmp/api.log 2>&1 &
+          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8000/api/health/
+      - run: python -m pytest -q
+        working-directory: bot
+      - if: failure()
+        run: tail -n 100 /tmp/api.log
+
+  frontend:
+    runs-on: ubuntu-24.04
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 24, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+      - name: The TypeScript types match docs/openapi.yml
+        run: npm run api:types && git diff --exit-code src/api/schema.d.ts
+      - run: npm test
+      - run: npm run build
+
+  stack:
+    name: Docker stack
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build and start the production setup
+        run: |
+          scripts/init-env.sh prod
+          sed -i 's/^OWNER_EMAIL=.*/OWNER_EMAIL=owner@example.com/; s/^TELEGRAM_BOT_TOKEN=.*/TELEGRAM_BOT_TOKEN=/' .env
+          docker compose up -d --build --wait --wait-timeout 240 react-web celery-worker celery-beat
+          docker compose build telegram-bot
+      - name: The site, the API and its static files answer
+        run: |
+          curl -fsS http://127.0.0.1:8080/ | grep -q "MyLife OS"
+          curl -fsS http://127.0.0.1:8080/api/health/
+          curl -fsS -o /dev/null http://127.0.0.1:8080/static/admin/css/base.css
+      - name: A backup can be restored
+        run: |
+          docker compose exec -T django-api python manage.py backup_now
+          docker compose stop celery-worker celery-beat
+          file=$(docker compose exec -T django-api python manage.py restore_backup | head -1 | cut -d' ' -f1)
+          docker compose exec -T django-api python manage.py restore_backup "$file" --yes
+          curl -fsS http://127.0.0.1:8080/api/health/
+      - if: failure()
+        run: docker compose logs --tail 100

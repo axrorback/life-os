@@ -1,0 +1,136 @@
+# Shared by development and production. Always combine it with one of:
+#   docker-compose.dev.yml   source mounted, auto reload
+#   docker-compose.prod.yml  built images, restarts, log rotation
+# COMPOSE_FILE in .env already does that, so plain "docker compose up" is enough.
+name: mylifeos
+
+x-backend: &backend
+  build:
+    context: ./backend
+  env_file: .env
+  environment:
+    # Named here as well, so that Django and PostgreSQL agree when your shell overrides .env.
+    POSTGRES_DB: ${POSTGRES_DB:-mylifeos}
+    POSTGRES_USER: ${POSTGRES_USER:-mylifeos}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run scripts/init-env.sh first}
+    POSTGRES_HOST: postgres
+    POSTGRES_PORT: "5432"
+    REDIS_URL: redis://redis:6379
+    APP_VERSION: ${APP_VERSION:-dev}
+    DATA_DIR: /data
+  volumes:
+    - uploads:/data/uploads
+    - reports:/data/reports
+    - backups:/data/backups
+  networks: [internal]
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-mylifeos}
+      POSTGRES_USER: ${POSTGRES_USER:-mylifeos}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run scripts/init-env.sh first}
+    ports:
+      # Host port 9999, on this machine only. Containers use postgres:5432.
+      - "127.0.0.1:9999:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis-data:/data
+    networks: [internal]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  django-api:
+    <<: *backend
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health/', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  celery-worker:
+    <<: *backend
+    command: ["worker"]
+    depends_on:
+      django-api: { condition: service_healthy } # it applies the migrations
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A config inspect ping -d celery@$$HOSTNAME --timeout 15"]
+      interval: 60s
+      timeout: 30s
+      retries: 3
+      start_period: 40s
+
+  celery-beat:
+    <<: *backend
+    command: ["beat"]
+    depends_on:
+      django-api: { condition: service_healthy }
+    healthcheck:
+      # Beat saves its schedule every three minutes while it is working.
+      test: ["CMD-SHELL", "test -n \"$$(find /tmp -maxdepth 1 -name 'celerybeat-schedule*' -mmin -10)\""]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+
+  telegram-bot:
+    build:
+      context: ./bot
+    init: true # passes the stop signal on in webhook mode
+    # Listed one by one: the bot never sees the database password or the encryption keys.
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      BOT_SERVICE_TOKEN: ${BOT_SERVICE_TOKEN:-}
+      BOT_MODE: ${BOT_MODE:-polling}
+      TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      APP_VERSION: ${APP_VERSION:-dev}
+      API_URL: http://django-api:8000
+      REDIS_URL: redis://redis:6379
+    networks: [internal]
+    depends_on:
+      django-api: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/health', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  react-web:
+    build:
+      context: ./frontend
+    networks: [internal]
+    depends_on:
+      django-api: { condition: service_healthy }
+
+networks:
+  internal:
+
+volumes:
+  postgres-data:
+  redis-data:
+  uploads:
+  reports:
+  backups:
