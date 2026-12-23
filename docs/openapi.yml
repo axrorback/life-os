@@ -822,6 +822,526 @@ paths:
       responses:
         '202':
           description: No response body
+  /api/v1/files/:
+    get:
+      operationId: files_list
+      description: CRUD on the caller's own records, with every write audited.
+      parameters:
+      - in: query
+        name: folder
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: folder__isnull
+        schema:
+          type: boolean
+      - in: query
+        name: kind
+        schema:
+          type: string
+          enum:
+          - audio
+          - document
+          - photo
+          - video
+        description: |-
+          * `photo` - Photo
+          * `video` - Video
+          * `audio` - Audio
+          * `document` - Document
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: source
+        schema:
+          type: string
+          enum:
+          - telegram
+          - web
+        description: |-
+          * `web` - Web
+          * `telegram` - Telegram
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - failed
+          - pending
+          - ready
+          - saving
+        description: |-
+          * `pending` - Waiting to be fetched from Telegram
+          * `saving` - Being fetched from Telegram
+          * `ready` - Ready
+          * `failed` - Failed
+      tags:
+      - files
+      security:
+      - botService: []
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedFileList'
+          description: ''
+    post:
+      operationId: files_create
+      description: CRUD on the caller's own records, with every write audited.
+      tags:
+      - files
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UploadRequest'
+        required: true
+      security:
+      - botService: []
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/File'
+          description: ''
+  /api/v1/files/{id}/:
+    get:
+      operationId: files_retrieve
+      description: CRUD on the caller's own records, with every write audited.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this file.
+        required: true
+      tags:
+      - files
+      security:
+      - botService: []
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/File'
+          description: ''
+    patch:
+      operationId: files_partial_update
+      description: CRUD on the caller's own records, with every write audited.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this file.
+        required: true
+      tags:
+      - files
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedFileRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedFileRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedFileRequest'
+      security:
+      - botService: []
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/File'
+          description: ''
+    delete:
+      operationId: files_destroy
+      description: CRUD on the caller's own records, with every write audited.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this file.
+        required: true
+      tags:
+      - files
+      security:
+      - botService: []
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/files/{id}/download/:
+    get:
+      operationId: files_download_retrieve
+      description: CRUD on the caller's own records, with every write audited.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this file.
+        required: true
+      tags:
+      - files
+      security:
+      - botService: []
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+          description: ''
+  /api/v1/files/{id}/retry/:
+    post:
+      operationId: files_retry_create
+      description: CRUD on the caller's own records, with every write audited.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this file.
+        required: true
+      tags:
+      - files
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RetryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RetryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RetryRequest'
+      security:
+      - botService: []
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/File'
+          description: ''
+  /api/v1/files/bulk-delete/:
+    post:
+      operationId: files_bulk_delete_create
+      description: CRUD on the caller's own records, with every write audited.
+      tags:
+      - files
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FileIdsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/FileIdsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FileIdsRequest'
+        required: true
+      security:
+      - botService: []
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Changed'
+          description: ''
+  /api/v1/files/bulk-move/:
+    post:
+      operationId: files_bulk_move_create
+      description: CRUD on the caller's own records, with every write audited.
+      tags:
+      - files
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MoveFilesRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MoveFilesRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MoveFilesRequest'
+        required: true
+      security:
+      - botService: []
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Changed'
+          description: ''
+  /api/v1/files/content/{token}/:
+    get:
+      operationId: files_content_retrieve
+      description: The file behind a signed link. The signature is the permission,
+        so no sign-in is needed.
+      parameters:
+      - in: query
+        name: download
+        schema:
+          type: boolean
+        description: Always send it as a download.
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - files
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+          description: ''
+  /api/v1/files/folders/:
+    get:
+      operationId: files_folders_list
+      description: Deleting a folder keeps its files; they are then in no folder.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - files
+      security:
+      - botService: []
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedFolderList'
+          description: ''
+    post:
+      operationId: files_folders_create
+      description: Deleting a folder keeps its files; they are then in no folder.
+      tags:
+      - files
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FolderRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/FolderRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FolderRequest'
+        required: true
+      security:
+      - botService: []
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Folder'
+          description: ''
+  /api/v1/files/folders/{id}/:
+    get:
+      operationId: files_folders_retrieve
+      description: Deleting a folder keeps its files; they are then in no folder.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this folder.
+        required: true
+      tags:
+      - files
+      security:
+      - botService: []
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Folder'
+          description: ''
+    patch:
+      operationId: files_folders_partial_update
+      description: Deleting a folder keeps its files; they are then in no folder.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this folder.
+        required: true
+      tags:
+      - files
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedFolderRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedFolderRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedFolderRequest'
+      security:
+      - botService: []
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Folder'
+          description: ''
+    delete:
+      operationId: files_folders_destroy
+      description: Deleting a folder keeps its files; they are then in no folder.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this folder.
+        required: true
+      tags:
+      - files
+      security:
+      - botService: []
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/files/summary/:
+    get:
+      operationId: files_summary_retrieve
+      description: CRUD on the caller's own records, with every write audited.
+      tags:
+      - files
+      security:
+      - botService: []
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileSummary'
+          description: ''
+  /api/v1/files/telegram/:
+    post:
+      operationId: files_telegram_create
+      description: Save something that was shared with the bot. The status is "ready"
+        if it already was.
+      tags:
+      - files
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TelegramFileRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TelegramFileRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TelegramFileRequest'
+        required: true
+      security:
+      - botService: []
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/File'
+          description: ''
   /api/v1/github/commits/:
     get:
       operationId: github_commits_list
@@ -4952,6 +5472,13 @@ components:
       required:
       - current_password
       - new_password
+    Changed:
+      type: object
+      properties:
+        changed:
+          type: integer
+      required:
+      - changed
     Commit:
       type: object
       properties:
@@ -5241,6 +5768,161 @@ components:
       - manual
       - projects
       - sources
+    File:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 255
+        note:
+          type: string
+          maxLength: 4096
+        folder:
+          type: string
+          format: uuid
+          nullable: true
+        folder_name:
+          type: string
+          readOnly: true
+          nullable: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/FileKindEnum'
+          readOnly: true
+        content_type:
+          type: string
+          readOnly: true
+        size:
+          type: integer
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/FileStatusEnum'
+          readOnly: true
+        error:
+          type: string
+          readOnly: true
+        source:
+          allOf:
+          - $ref: '#/components/schemas/FileSourceEnum'
+          readOnly: true
+        telegram_type:
+          allOf:
+          - $ref: '#/components/schemas/TelegramTypeEnum'
+          readOnly: true
+        telegram_file_id:
+          type: string
+          readOnly: true
+        url:
+          type: string
+          nullable: true
+          readOnly: true
+          description: Signed link. Expires within two hours.
+        thumbnail_url:
+          type: string
+          nullable: true
+          readOnly: true
+          description: Signed link to a small preview.
+        can_preview:
+          type: boolean
+          readOnly: true
+          description: The browser may show it instead of downloading it.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - can_preview
+      - content_type
+      - created_at
+      - error
+      - folder_name
+      - id
+      - kind
+      - name
+      - size
+      - source
+      - status
+      - telegram_file_id
+      - telegram_type
+      - thumbnail_url
+      - url
+    FileIdsRequest:
+      type: object
+      properties:
+        ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 200
+          minItems: 1
+      required:
+      - ids
+    FileKindEnum:
+      enum:
+      - photo
+      - video
+      - audio
+      - document
+      type: string
+      description: |-
+        * `photo` - Photo
+        * `video` - Video
+        * `audio` - Audio
+        * `document` - Document
+    FileSourceEnum:
+      enum:
+      - web
+      - telegram
+      type: string
+      description: |-
+        * `web` - Web
+        * `telegram` - Telegram
+    FileStatusEnum:
+      enum:
+      - pending
+      - saving
+      - ready
+      - failed
+      type: string
+      description: |-
+        * `pending` - Waiting to be fetched from Telegram
+        * `saving` - Being fetched from Telegram
+        * `ready` - Ready
+        * `failed` - Failed
+    FileSummary:
+      type: object
+      properties:
+        count:
+          type: integer
+        size:
+          type: integer
+        kinds:
+          type: array
+          items:
+            $ref: '#/components/schemas/KindSummary'
+        free:
+          type: integer
+          description: Bytes that may still be used on the server.
+        max_size:
+          type: integer
+          description: Largest upload in bytes.
+        telegram_max_size:
+          type: integer
+          description: Largest file the bot can receive.
+      required:
+      - count
+      - free
+      - kinds
+      - max_size
+      - size
+      - telegram_max_size
     FinishOAuthRequest:
       type: object
       properties:
@@ -5255,6 +5937,37 @@ components:
       required:
       - code
       - state
+    Folder:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 80
+        file_count:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - file_count
+      - id
+      - name
+    FolderRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+      required:
+      - name
     Goal:
       type: object
       properties:
@@ -5749,6 +6462,19 @@ components:
         * `planned` - planned
         * `done` - done
         * `missed` - missed
+    KindSummary:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/FileKindEnum'
+        count:
+          type: integer
+        size:
+          type: integer
+      required:
+      - count
+      - kind
+      - size
     LinkCode:
       type: object
       properties:
@@ -5942,6 +6668,23 @@ components:
       required:
       - project
       - title
+    MoveFilesRequest:
+      type: object
+      properties:
+        ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 200
+          minItems: 1
+        folder:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - folder
+      - ids
     MoveItemRequest:
       type: object
       properties:
@@ -6190,6 +6933,52 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Connection'
+    PaginatedFileList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/File'
+    PaginatedFolderList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Folder'
     PaginatedGoalList:
       type: object
       required:
@@ -6713,6 +7502,27 @@ components:
           type: integer
           maximum: 1440
           minimum: 15
+    PatchedFileRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        note:
+          type: string
+          maxLength: 4096
+        folder:
+          type: string
+          format: uuid
+          nullable: true
+    PatchedFolderRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
     PatchedGoalRequest:
       type: object
       properties:
@@ -8406,6 +9216,12 @@ components:
           description: Custom reports only.
       required:
       - type
+    RetryRequest:
+      type: object
+      properties:
+        status_message_id:
+          type: integer
+          nullable: true
     ReviewRequest:
       type: object
       properties:
@@ -8866,6 +9682,67 @@ components:
       required:
       - linked_at
       - telegram_id
+    TelegramFileRequest:
+      type: object
+      properties:
+        file_id:
+          type: string
+          minLength: 1
+          maxLength: 255
+        unique_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+        telegram_type:
+          $ref: '#/components/schemas/TelegramTypeEnum'
+        thumbnail_id:
+          type: string
+          default: ''
+          maxLength: 255
+        name:
+          type: string
+          default: ''
+          maxLength: 1000
+        content_type:
+          type: string
+          default: ''
+          maxLength: 255
+        size:
+          type: integer
+          minimum: 0
+          nullable: true
+        note:
+          type: string
+          default: ''
+          maxLength: 4096
+        status_message_id:
+          type: integer
+          nullable: true
+          description: A message of the bot that is edited when the file is saved.
+      required:
+      - file_id
+      - telegram_type
+      - unique_id
+    TelegramTypeEnum:
+      enum:
+      - photo
+      - video
+      - animation
+      - video_note
+      - audio
+      - voice
+      - sticker
+      - document
+      type: string
+      description: |-
+        * `photo` - Photo
+        * `video` - Video
+        * `animation` - Animation
+        * `video_note` - Video Note
+        * `audio` - Audio
+        * `voice` - Voice
+        * `sticker` - Sticker
+        * `document` - Document
     TemplateItem:
       type: object
       properties:
@@ -8990,6 +9867,22 @@ components:
           type: integer
       required:
       - unread
+    UploadRequest:
+      type: object
+      properties:
+        file:
+          type: string
+          format: binary
+        folder:
+          type: string
+          format: uuid
+          nullable: true
+        note:
+          type: string
+          default: ''
+          maxLength: 4096
+      required:
+      - file
     User:
       type: object
       properties:

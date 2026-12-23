@@ -373,6 +373,199 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/files/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description CRUD on the caller's own records, with every write audited. */
+        get: operations["files_list"];
+        put?: never;
+        /** @description CRUD on the caller's own records, with every write audited. */
+        post: operations["files_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/files/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description CRUD on the caller's own records, with every write audited. */
+        get: operations["files_retrieve"];
+        put?: never;
+        post?: never;
+        /** @description CRUD on the caller's own records, with every write audited. */
+        delete: operations["files_destroy"];
+        options?: never;
+        head?: never;
+        /** @description CRUD on the caller's own records, with every write audited. */
+        patch: operations["files_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/files/{id}/download/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description CRUD on the caller's own records, with every write audited. */
+        get: operations["files_download_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/files/{id}/retry/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description CRUD on the caller's own records, with every write audited. */
+        post: operations["files_retry_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/files/bulk-delete/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description CRUD on the caller's own records, with every write audited. */
+        post: operations["files_bulk_delete_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/files/bulk-move/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description CRUD on the caller's own records, with every write audited. */
+        post: operations["files_bulk_move_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/files/content/{token}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The file behind a signed link. The signature is the permission, so no sign-in is needed. */
+        get: operations["files_content_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/files/folders/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Deleting a folder keeps its files; they are then in no folder. */
+        get: operations["files_folders_list"];
+        put?: never;
+        /** @description Deleting a folder keeps its files; they are then in no folder. */
+        post: operations["files_folders_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/files/folders/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Deleting a folder keeps its files; they are then in no folder. */
+        get: operations["files_folders_retrieve"];
+        put?: never;
+        post?: never;
+        /** @description Deleting a folder keeps its files; they are then in no folder. */
+        delete: operations["files_folders_destroy"];
+        options?: never;
+        head?: never;
+        /** @description Deleting a folder keeps its files; they are then in no folder. */
+        patch: operations["files_folders_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/files/summary/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description CRUD on the caller's own records, with every write audited. */
+        get: operations["files_summary_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/files/telegram/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Save something that was shared with the bot. The status is "ready" if it already was. */
+        post: operations["files_telegram_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/github/commits/": {
         parameters: {
             query?: never;
@@ -1813,6 +2006,9 @@ export interface components {
             current_password: string;
             new_password: string;
         };
+        Changed: {
+            changed: number;
+        };
         Commit: {
             /** Format: uuid */
             readonly id: string;
@@ -1925,9 +2121,81 @@ export interface components {
             automatic: number;
             manual: number;
         };
+        File: {
+            /** Format: uuid */
+            readonly id: string;
+            name: string;
+            note?: string;
+            /** Format: uuid */
+            folder?: string | null;
+            readonly folder_name: string | null;
+            readonly kind: components["schemas"]["FileKindEnum"];
+            readonly content_type: string;
+            readonly size: number | null;
+            readonly status: components["schemas"]["FileStatusEnum"];
+            readonly error: string;
+            readonly source: components["schemas"]["FileSourceEnum"];
+            readonly telegram_type: components["schemas"]["TelegramTypeEnum"];
+            readonly telegram_file_id: string;
+            /** @description Signed link. Expires within two hours. */
+            readonly url: string | null;
+            /** @description Signed link to a small preview. */
+            readonly thumbnail_url: string | null;
+            /** @description The browser may show it instead of downloading it. */
+            readonly can_preview: boolean;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        FileIdsRequest: {
+            ids: string[];
+        };
+        /**
+         * @description * `photo` - Photo
+         *     * `video` - Video
+         *     * `audio` - Audio
+         *     * `document` - Document
+         * @enum {string}
+         */
+        FileKindEnum: "photo" | "video" | "audio" | "document";
+        /**
+         * @description * `web` - Web
+         *     * `telegram` - Telegram
+         * @enum {string}
+         */
+        FileSourceEnum: "web" | "telegram";
+        /**
+         * @description * `pending` - Waiting to be fetched from Telegram
+         *     * `saving` - Being fetched from Telegram
+         *     * `ready` - Ready
+         *     * `failed` - Failed
+         * @enum {string}
+         */
+        FileStatusEnum: "pending" | "saving" | "ready" | "failed";
+        FileSummary: {
+            count: number;
+            size: number;
+            kinds: components["schemas"]["KindSummary"][];
+            /** @description Bytes that may still be used on the server. */
+            free: number;
+            /** @description Largest upload in bytes. */
+            max_size: number;
+            /** @description Largest file the bot can receive. */
+            telegram_max_size: number;
+        };
         FinishOAuthRequest: {
             code: string;
             state: string;
+        };
+        Folder: {
+            /** Format: uuid */
+            readonly id: string;
+            name: string;
+            readonly file_count: number;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        FolderRequest: {
+            name: string;
         };
         Goal: {
             /** Format: uuid */
@@ -2125,6 +2393,11 @@ export interface components {
          * @enum {string}
          */
         ItemStatusStatusEnum: "planned" | "done" | "missed";
+        KindSummary: {
+            kind: components["schemas"]["FileKindEnum"];
+            count: number;
+            size: number;
+        };
         LinkCode: {
             code: string;
             deep_link: string | null;
@@ -2204,6 +2477,11 @@ export interface components {
             due_date?: string | null;
             /** Format: date-time */
             completed_at?: string | null;
+        };
+        MoveFilesRequest: {
+            ids: string[];
+            /** Format: uuid */
+            folder: string | null;
         };
         MoveItemRequest: {
             /**
@@ -2337,6 +2615,36 @@ export interface components {
              */
             previous?: string | null;
             results: components["schemas"]["Connection"][];
+        };
+        PaginatedFileList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["File"][];
+        };
+        PaginatedFolderList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["Folder"][];
         };
         PaginatedGoalList: {
             /** @example 123 */
@@ -2668,6 +2976,15 @@ export interface components {
         PatchedConnectionRequest: {
             auto_sync?: boolean;
             sync_interval_minutes?: number;
+        };
+        PatchedFileRequest: {
+            name?: string;
+            note?: string;
+            /** Format: uuid */
+            folder?: string | null;
+        };
+        PatchedFolderRequest: {
+            name?: string;
         };
         PatchedGoalRequest: {
             title?: string;
@@ -3390,6 +3707,9 @@ export interface components {
              */
             end?: string;
         };
+        RetryRequest: {
+            status_message_id?: number | null;
+        };
         ReviewRequest: {
             note?: string;
             rating?: number | null;
@@ -3606,6 +3926,34 @@ export interface components {
             /** Format: date-time */
             last_seen_at?: string | null;
         };
+        TelegramFileRequest: {
+            file_id: string;
+            unique_id: string;
+            telegram_type: components["schemas"]["TelegramTypeEnum"];
+            /** @default  */
+            thumbnail_id: string;
+            /** @default  */
+            name: string;
+            /** @default  */
+            content_type: string;
+            size?: number | null;
+            /** @default  */
+            note: string;
+            /** @description A message of the bot that is edited when the file is saved. */
+            status_message_id?: number | null;
+        };
+        /**
+         * @description * `photo` - Photo
+         *     * `video` - Video
+         *     * `animation` - Animation
+         *     * `video_note` - Video Note
+         *     * `audio` - Audio
+         *     * `voice` - Voice
+         *     * `sticker` - Sticker
+         *     * `document` - Document
+         * @enum {string}
+         */
+        TelegramTypeEnum: "photo" | "video" | "animation" | "video_note" | "audio" | "voice" | "sticker" | "document";
         TemplateItem: {
             title: string;
             /** Format: time */
@@ -3665,6 +4013,14 @@ export interface components {
         TrackingEnum: "boolean" | "numeric" | "duration" | "custom";
         Unread: {
             unread: number;
+        };
+        UploadRequest: {
+            /** Format: binary */
+            file: string;
+            /** Format: uuid */
+            folder?: string | null;
+            /** @default  */
+            note: string;
         };
         User: {
             /** Format: uuid */
@@ -4373,6 +4729,441 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    files_list: {
+        parameters: {
+            query?: {
+                folder?: string;
+                folder__isnull?: boolean;
+                /**
+                 * @description * `photo` - Photo
+                 *     * `video` - Video
+                 *     * `audio` - Audio
+                 *     * `document` - Document
+                 */
+                kind?: "audio" | "document" | "photo" | "video";
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `web` - Web
+                 *     * `telegram` - Telegram
+                 */
+                source?: "telegram" | "web";
+                /**
+                 * @description * `pending` - Waiting to be fetched from Telegram
+                 *     * `saving` - Being fetched from Telegram
+                 *     * `ready` - Ready
+                 *     * `failed` - Failed
+                 */
+                status?: "failed" | "pending" | "ready" | "saving";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedFileList"];
+                };
+            };
+        };
+    };
+    files_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UploadRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["File"];
+                };
+            };
+        };
+    };
+    files_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this file. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["File"];
+                };
+            };
+        };
+    };
+    files_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this file. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    files_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this file. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedFileRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedFileRequest"];
+                "multipart/form-data": components["schemas"]["PatchedFileRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["File"];
+                };
+            };
+        };
+    };
+    files_download_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this file. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+        };
+    };
+    files_retry_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this file. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RetryRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["RetryRequest"];
+                "multipart/form-data": components["schemas"]["RetryRequest"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["File"];
+                };
+            };
+        };
+    };
+    files_bulk_delete_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileIdsRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["FileIdsRequest"];
+                "multipart/form-data": components["schemas"]["FileIdsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Changed"];
+                };
+            };
+        };
+    };
+    files_bulk_move_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveFilesRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["MoveFilesRequest"];
+                "multipart/form-data": components["schemas"]["MoveFilesRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Changed"];
+                };
+            };
+        };
+    };
+    files_content_retrieve: {
+        parameters: {
+            query?: {
+                /** @description Always send it as a download. */
+                download?: boolean;
+            };
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+        };
+    };
+    files_folders_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedFolderList"];
+                };
+            };
+        };
+    };
+    files_folders_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FolderRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["FolderRequest"];
+                "multipart/form-data": components["schemas"]["FolderRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Folder"];
+                };
+            };
+        };
+    };
+    files_folders_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this folder. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Folder"];
+                };
+            };
+        };
+    };
+    files_folders_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this folder. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    files_folders_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this folder. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedFolderRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedFolderRequest"];
+                "multipart/form-data": components["schemas"]["PatchedFolderRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Folder"];
+                };
+            };
+        };
+    };
+    files_summary_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileSummary"];
+                };
+            };
+        };
+    };
+    files_telegram_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TelegramFileRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TelegramFileRequest"];
+                "multipart/form-data": components["schemas"]["TelegramFileRequest"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["File"];
+                };
             };
         };
     };

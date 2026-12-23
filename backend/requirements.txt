@@ -11,6 +11,7 @@ redis==8.2.1
 psycopg[binary]==3.3.11
 cryptography==51.0.1
 httpx==0.29.0
+pillow==13.0.0
 weasyprint==70.0
 gunicorn==27.0.1
 whitenoise==6.12.0

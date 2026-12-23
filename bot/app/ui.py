@@ -60,6 +60,10 @@ def duration(seconds: int | None) -> str:
     return f"{minutes} min" if minutes else f"{secs} s"
 
 
+def file_size(size: int) -> str:
+    return f"{size / 1024 / 1024:.1f} MB" if size >= 1024 * 1024 else f"{max(1, round(size / 1024))} KB"
+
+
 def moment(value: str | None, zone: ZoneInfo, pattern: str = "%d %b %Y, %H:%M") -> str:
     return datetime.fromisoformat(value).astimezone(zone).strftime(pattern) if value else "–"
 

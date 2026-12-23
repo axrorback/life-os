@@ -110,6 +110,31 @@ export async function call<T>(request: Promise<{ data?: T; error?: unknown; resp
   return result.data as Full<T>
 }
 
+/** Renew the token before a large upload: it is checked only after the last byte has arrived. */
+const LARGE = 20 * 1024 * 1024
+
+/** Upload one file. fetch() cannot report progress, so this uses XMLHttpRequest. */
+export async function uploadFile(file: File, folder: string | null, onProgress: (share: number) => void): Promise<Schema<'File'>> {
+  const form = new FormData()
+  form.append('file', file)
+  if (folder) form.append('folder', folder)
+  const send = () => new Promise<Response>((resolve, reject) => {
+    const request = new XMLHttpRequest()
+    request.open('POST', '/api/v1/files/')
+    if (accessToken) request.setRequestHeader('Authorization', `Bearer ${accessToken}`)
+    request.upload.onprogress = (event) => event.lengthComputable && onProgress(event.loaded / event.total)
+    request.onload = () => resolve(new Response(request.responseText, { status: request.status }))
+    request.onerror = () => reject(new ApiError('The upload was interrupted. Check your connection.', 'network', 0, null))
+    request.send(form)
+  })
+  if (file.size > LARGE) await restoreSession()
+  let response = await send()
+  if (response.status === 401 && (await restoreSession())) response = await send()
+  if (response.status === 401) onSignedOut()
+  if (!response.ok) throw await toError(response)
+  return (await response.json()) as Schema<'File'>
+}
+
 /** Files need the Authorization header too, so they are fetched and then handed to the browser. */
 export async function downloadFile(path: string, filename: string) {
   const response = await authorizedFetch(new Request(new URL(path, window.location.origin)))

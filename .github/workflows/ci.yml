@@ -103,6 +103,10 @@ jobs:
           curl -fsS http://127.0.0.1:8080/ | grep -q "MyLife OS"
           curl -fsS http://127.0.0.1:8080/api/health/
           curl -fsS -o /dev/null http://127.0.0.1:8080/static/admin/css/base.css
+      - name: The optional Bot API server is a valid addition
+        run: >
+          TELEGRAM_API_ID=1 TELEGRAM_API_HASH=x docker compose
+          -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.telegram-api.yml config --quiet
       - name: A backup can be restored
         run: |
           docker compose exec -T django-api python manage.py backup_now

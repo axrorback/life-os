@@ -32,7 +32,7 @@ life.example.com {
 }
 ```
 
-With your own nginx, set `client_max_body_size 200m;` for imports, and pass `Host`, `X-Forwarded-For` and `X-Forwarded-Proto`.
+With your own nginx, set `client_max_body_size 500m;` for files and imports (`FILES_MAX_MB`, `IMPORT_MAX_UPLOAD_MB`), and pass `Host`, `X-Forwarded-For` and `X-Forwarded-Proto`.
 
 After HTTPS works you can set `BOT_MODE=webhook`. The dashboard button in the bot appears by itself.
 
@@ -61,4 +61,5 @@ make backup && make deploy
 | Sign-in works but you are signed out on reload | `PUBLIC_URL` is `https://` while you use `http://` |
 | `400 Bad Request` everywhere | The domain is missing in `DJANGO_ALLOWED_HOSTS` |
 | No messages in Telegram | Settings → Notifications → Send a test, then Settings → Log |
+| Large uploads fail with "The file is too large" | The proxy on the host has a lower limit. Cloudflare allows 100 MB on its free plan |
 | New password in `.env` for PostgreSQL has no effect | PostgreSQL reads it only when the volume is created: use `ALTER USER` |

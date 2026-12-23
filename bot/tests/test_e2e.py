@@ -122,6 +122,30 @@ async def test_settings_change_through_the_api(chat, web):
     assert (await web.get("notifications/preferences/")).json()["prayers_enabled"] is not before
 
 
+async def test_files(chat, web):
+    from .test_files import photo
+
+    await chat.say("/save")
+    assert "Saving" in await chat.share(photo=photo(f"e2e-{os.urandom(4).hex()}"), caption="E2E board")
+    assert "at most 20.0 MB" in await chat.share(photo=photo("big", size=30 * 1024 * 1024))
+    files = {"file": ("e2e plan.txt", b"plan")}
+    assert (await web.post("files/", files=files)).status_code == 201
+    await chat.say("/files e2e plan")
+    assert "Document, 1 KB" in await chat.press("e2e plan.txt")
+    await chat.press("Send it to me")
+    assert chat.session.calls[-1].document.data == b"plan"
+    await chat.press("Rename")
+    assert "e2e final.txt" in await chat.say("e2e final")
+    await chat.press("Move")
+    await chat.press("New folder")
+    folder = f"E2E {os.urandom(3).hex()}"
+    assert f"📁 {folder}" in await chat.say(folder)
+    await chat.press("Delete")
+    await chat.press("Yes, delete")
+    await chat.press("Folders")
+    assert "Nothing here" in await chat.press(folder)
+
+
 async def test_report_is_requested(chat):
     await chat.say("/reports")
     assert "being generated" in await chat.press("Day")

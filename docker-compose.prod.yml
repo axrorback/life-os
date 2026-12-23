@@ -38,7 +38,8 @@ services:
     image: mylifeos-web
     environment:
       MAX_UPLOAD_MB: ${IMPORT_MAX_UPLOAD_MB:-200}
-      NGINX_ENVSUBST_FILTER: ^MAX_UPLOAD_MB$$
+      MAX_FILE_MB: ${FILES_MAX_MB:-500}
+      NGINX_ENVSUBST_FILTER: ^MAX_(UPLOAD|FILE)_MB$$
     ports:
       # Loopback by default: a TLS proxy on the host forwards to it (docs/deployment.md).
       - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:80"

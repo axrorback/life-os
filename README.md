@@ -1,6 +1,6 @@
 # MyLife OS
 
-A self-hosted personal operating system: tasks, projects, planning, habits, prayers, GitHub, calendar and email activity in one place, with a web dashboard and a Telegram bot on the same API.
+A self-hosted personal operating system: tasks, projects, planning, habits, prayers, files, GitHub, calendar and email activity in one place, with a web dashboard and a Telegram bot on the same API.
 
 | Part | Technology |
 |---|---|
