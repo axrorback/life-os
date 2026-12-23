@@ -9,6 +9,6 @@ export default defineConfig({
   server: {
     port: 5173,
     host: true,
-    proxy: { '/api': { target: process.env.API_PROXY ?? 'http://localhost:8000' } },
+    proxy: { '^/(api|static)/': { target: process.env.API_PROXY ?? 'http://localhost:8000' } },
   },
 })

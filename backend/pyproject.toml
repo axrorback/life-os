@@ -12,7 +12,7 @@ ignore = ["DJ008", "B904", "B911"]
 "apps/*/migrations/*" = ["E501"]
 
 [tool.pytest.ini_options]
-DJANGO_SETTINGS_MODULE = "config.settings.test"
 python_files = ["test_*.py"]
 testpaths = ["tests"]
-addopts = "-W ignore::UserWarning:django.core.handlers.base"
+# --ds wins over the DJANGO_SETTINGS_MODULE that Compose sets.
+addopts = "--ds=config.settings.test -W ignore::UserWarning:django.core.handlers.base"
