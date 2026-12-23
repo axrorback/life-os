@@ -18,6 +18,7 @@ COMMANDS = {
     "projects": "Projects",
     "activity": "Activity timeline",
     "reports": "PDF reports",
+    "accounts": "Connected accounts",
     "settings": "Settings and uptime",
     "cancel": "Stop the current step",
 }

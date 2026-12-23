@@ -64,6 +64,7 @@ async def show_settings(event: Message | CallbackQuery, api: Api, state: FSMCont
         keyboard(
             [button("⏱ Uptime details", "settings:uptime")],
             [button("🔔 Notifications", "settings:notify"), button("🕰 Times", "settings:times")],
+            [button("🔌 Connected accounts", "accounts:show")],
             [button("✉️ Test notification", "settings:test")],
             MENU,
         ),

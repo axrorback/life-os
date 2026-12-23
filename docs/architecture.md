@@ -20,7 +20,7 @@ flowchart LR
     worker --> pg
     bot -.->|conversation state| redis
   end
-  worker --> ext[GitHub, Google, IMAP]
+  worker --> ext[GitHub, Google, IMAP, WakaTime, Notion]
   worker -->|notifications| tg
   worker -.->|optional copy| s3[(S3 storage)]
 ```
@@ -38,6 +38,9 @@ erDiagram
   User ||--o{ Connection : authorises
   User ||--o{ OAuthState : starts
   Connection ||--o{ SyncRun : logs
+  Connection }o--o{ Activity : reports
+  Connection ||--o{ TaskLink : imports
+  TaskLink |o--o| Task : "copied to"
   User ||--o{ ImportBatch : uploads
   User ||--o{ Activity : records
   Project |o--o{ Activity : groups
@@ -48,11 +51,12 @@ erDiagram
   User ||--o{ Task : owns
   Project |o--o{ Task : groups
   RecurringTask |o--o{ Task : generates
-  User ||--o| GitHubProfile : has
+  Connection ||--o| GitHubProfile : has
+  Connection }o--o{ Repository : "can see"
   User ||--o{ Repository : syncs
   Repository ||--o{ Commit : contains
   User ||--o{ WorkItem : "issues and pull requests"
-  User ||--o{ ContributionDay : counts
+  Connection ||--o{ ContributionDay : counts
   User ||--o{ Star : stars
   User ||--o{ Habit : tracks
   Habit ||--o{ HabitEntry : "one per day"
@@ -109,6 +113,12 @@ Inside an app, `models.py` holds data and constraints, `services.py` holds rules
 **Refresh tokens stay out of JavaScript.** The access token lives in memory for 15 minutes. The refresh token is an HttpOnly, SameSite=Strict cookie, single use, and needs a custom header. A script injection cannot steal a lasting session.
 
 **OAuth state is bound to the user.** The state is random, stored as a hash, expires, works once, and is checked against the signed-in user. PKCE is used as well. Provider tokens are encrypted with Fernet; the first key in `FIELD_ENCRYPTION_KEYS` encrypts and all of them decrypt, so keys can be rotated.
+
+**One connection is one account.** A provider can be connected any number of times. What several accounts can see (activities, repositories, commits, stars) is one row with many connections, so totals never count it twice. What GitHub reports per account (profile, contribution calendar) belongs to one connection and is added up when shown. Disconnecting keeps the row without its credentials, so the history still has an owner.
+
+**Imported tasks are copies.** They flow one way and the newer change wins. When you delete one here, its `TaskLink` stays without a task, which is how the next sync knows not to bring it back.
+
+**Webhook keys can only write activities.** They are stored as a hash, work at one address, and are never accepted in a URL.
 
 **No public registration.** The owner is created from `.env`. The data model supports several users, so opening it later needs an invitation flow and nothing else.
 

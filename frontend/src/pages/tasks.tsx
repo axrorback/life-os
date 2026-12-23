@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Confirm, Dialog } from '@/components/ui/dialog'
 import { Field, Input, Select, Switch } from '@/components/ui/form'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { AccountSelect } from '@/features/accounts'
 import { ProjectSelect } from '@/features/projects'
 import { type Priority, PriorityOptions, TaskDialog, TaskList } from '@/features/tasks'
 import { WeekdayPicker, describeWeekdays } from '@/features/weekdays'
@@ -32,21 +33,23 @@ function Bucketed({ bucket }: { bucket: Bucket }) {
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
   const [project, setProject] = useState('')
+  const [account, setAccount] = useState('')
   const query = {
     page, ...(bucket === 'done' ? { status: ['done' as const], ordering: '-completed_at' } : { bucket }),
-    ...(search && { search }), ...(project && { project }),
+    ...(search && { search }), ...(project && { project }), ...(account && { account }),
   }
   const tasks = useQuery({ queryKey: ['tasks', query], queryFn: () => call(api.GET('/api/v1/tasks/', { params: { query } })), placeholderData: (previous) => previous })
-  const filtered = Boolean(search || project)
+  const filtered = Boolean(search || project || account)
   return (
     <Panel>
-      <div className="mb-2 grid gap-2 sm:grid-cols-[1fr_14rem]">
+      <div className="mb-2 grid gap-2 sm:grid-cols-[1fr_14rem] lg:grid-flow-col lg:auto-cols-[14rem] lg:grid-cols-[1fr]">
         <Input type="search" aria-label="Search tasks" placeholder="Search tasks" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} />
         <ProjectSelect aria-label="Project" emptyLabel="All projects" value={project} onChange={(e) => { setProject(e.target.value); setPage(1) }} />
+        <AccountSelect emptyLabel="Imported and own" value={account} onChange={(e) => { setAccount(e.target.value); setPage(1) }} />
       </div>
       <Loaded query={tasks}>
         {(data) => data.count === 0 ? (
-          filtered ? <Empty title="No tasks match">Change the search or the project.</Empty> : <Empty title={EMPTY[bucket][0]}>{EMPTY[bucket][1]}</Empty>
+          filtered ? <Empty title="No tasks match">Change the search or the filters.</Empty> : <Empty title={EMPTY[bucket][0]}>{EMPTY[bucket][1]}</Empty>
         ) : <><TaskList tasks={data.results} /><Pager page={page} count={data.count} onChange={setPage} /></>}
       </Loaded>
     </Panel>

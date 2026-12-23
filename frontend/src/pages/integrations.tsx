@@ -1,123 +1,109 @@
 import { useQuery } from '@tanstack/react-query'
-import { RefreshCw } from 'lucide-react'
+import { Plus, RefreshCw } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
-import { z } from 'zod'
 import { type Schema, api, call } from '@/api/client'
-import { FormFooter } from '@/components/form-footer'
 import { Badge, Empty, Loaded, Page, Pager, Panel, type Tone } from '@/components/layout'
 import { Button } from '@/components/ui/button'
 import { Confirm, Dialog } from '@/components/ui/dialog'
-import { Checkbox, Field, Input, Select, ToggleRow } from '@/components/ui/form'
+import { Input, Select, ToggleRow } from '@/components/ui/form'
+import { AccountSelect, type Connection, DisconnectForm, ImapForm, KeyDetails, KeyForm, PermissionsForm, type Provider, RenameForm, TaskListsForm, TokenForm } from '@/features/accounts'
 import { useProviders } from '@/features/sync'
 import { useAction } from '@/lib/actions'
 import { formatInstant } from '@/lib/dates'
-import { requiredText, useApiForm } from '@/lib/form'
 import { useUser } from '@/lib/session'
 
-type Provider = Schema<'Provider'>
-type Connection = Schema<'Connection'>
 
-const STATUS: Record<Connection['status'], [string, Tone]> = { connected: ['Connected', 'good'], error: ['Sync problem', 'warning'], needs_reauth: ['Connect again', 'bad'] }
-const NAMES: Record<string, string> = { github: 'GitHub', google: 'Google', imap: 'Email' }
+const STATUS: Record<Connection['status'], [string, Tone]> = { connected: ['Connected', 'good'], error: ['Sync problem', 'warning'], needs_reauth: ['Connect again', 'bad'], disconnected: ['History kept', 'neutral'] }
+type Ask = 'connect' | 'rename' | 'task-lists' | 'renew-key' | 'disconnect'
 
-function PermissionsForm({ provider }: { provider: Provider }) {
-  const granted = provider.connection?.permissions
-  const [chosen, setChosen] = useState(() => new Set(provider.permissions.filter((p) => p.required || granted?.includes(p.key)).map((p) => p.key)))
-  const start = useAction(() => call(api.POST('/api/v1/integrations/{provider}/authorize/', { params: { path: { provider: provider.key } }, body: { permissions: [...chosen] } })), {
-    onSuccess: ({ authorize_url }) => window.location.assign(authorize_url),
-  })
-  const toggle = (key: string) => { const next = new Set(chosen); if (!next.delete(key)) next.add(key); setChosen(next) }
+function Account({ provider, connection }: { provider: Provider; connection: Connection }) {
+  const { timezone } = useUser()
+  const [ask, setAsk] = useState<Ask>()
+  const close = () => setAsk(undefined)
+  const params = { path: { id: connection.id } }
+  const sync = useAction(() => call(api.POST('/api/v1/integrations/connections/{id}/sync/', { params })), { success: 'Synchronisation started' })
+  const update = useAction((body: { auto_sync?: boolean; sync_interval_minutes?: number }) => call(api.PATCH('/api/v1/integrations/connections/{id}/', { params, body })))
+  const renew = useAction(() => call(api.POST('/api/v1/integrations/connections/{id}/renew-key/', { params })), { onSuccess: () => setAsk('renew-key') })
+  const generated = provider.connect_method === 'generated'
+  const active = connection.status !== 'disconnected'
+  const syncing = sync.isPending || connection.is_syncing
+  const readable = provider.permissions.filter((p) => connection.permissions.includes(p.key)).map((p) => p.label).join(', ')
+  const intervals = [...new Set([15, 30, 60, 180, 360, 720, 1440, connection.sync_interval_minutes])].sort((a, b) => a - b)
+  const facts = [
+    connection.name !== connection.account_name && !generated && connection.account_name,
+    connection.key_ending && `Key ends in ${connection.key_ending}`,
+    connection.last_synced_at ? `${generated ? 'Last received' : 'Synced'} ${formatInstant(connection.last_synced_at, timezone)}` : generated ? 'Nothing received yet' : 'Not synced yet',
+  ].filter(Boolean).join(' · ')
   return (
-    <div className="grid gap-4">
-      <ul className="grid gap-3">
-        {provider.permissions.map((p) => (
-          <li key={p.key}>
-            <label className="flex items-start gap-3">
-              <Checkbox className="mt-0.5" checked={chosen.has(p.key)} disabled={p.required} onCheckedChange={() => toggle(p.key)} />
-              <span><span className="block text-sm font-medium">{p.label}{p.required && ' (required)'}</span><span className="block text-sm text-muted-foreground">{p.description}</span></span>
-            </label>
-          </li>
-        ))}
-      </ul>
-      <Button className="justify-self-end" loading={start.isPending} onClick={() => start.mutate()}>Continue to {provider.name}</Button>
-    </div>
+    <li className="grid gap-2 py-3.5 first:pt-0 last:pb-0">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0 flex-1 basis-40">
+          <p className="font-medium break-words">{connection.account_url ? <a href={connection.account_url} target="_blank" rel="noreferrer" className="hover:underline">{connection.name}</a> : connection.name}</p>
+          <p className="text-sm break-words text-muted-foreground">{facts}</p>
+          {active && readable && <p className="text-sm text-muted-foreground">Reads {readable}</p>}
+        </div>
+        <Badge tone={STATUS[connection.status][1]}>{STATUS[connection.status][0]}</Badge>
+      </div>
+      {connection.last_error && <p role="alert" className="rounded-lg border border-destructive/40 p-2.5 text-sm break-words">{connection.last_error}</p>}
+      {active && !generated && (
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
+          <div className="flex-1 basis-52"><ToggleRow label="Sync automatically" checked={connection.auto_sync} disabled={update.isPending} onCheckedChange={(auto_sync) => update.mutate({ auto_sync })} /></div>
+          {connection.auto_sync && <Select aria-label={`How often ${connection.name} syncs`} className="w-auto" value={connection.sync_interval_minutes} onChange={(e) => update.mutate({ sync_interval_minutes: Number(e.target.value) })}>{intervals.map((m) => <option key={m} value={m}>{m < 60 ? `Every ${m} minutes` : m === 60 ? 'Every hour' : `Every ${m / 60} hours`}</option>)}</Select>}
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {active && !generated && <Button size="sm" variant="outline" loading={syncing} onClick={() => sync.mutate()}>{!syncing && <RefreshCw />}{syncing ? 'Syncing' : 'Sync now'}</Button>}
+        {active && provider.has_task_lists && <Button size="sm" variant="outline" onClick={() => setAsk('task-lists')}>Choose tasks</Button>}
+        {generated ? (
+          <Confirm title={`New key for ${connection.name}?`} description="The old key stops working at once. Put the new one everywhere the old one is used." confirmLabel="Create new key" onConfirm={() => renew.mutate()} trigger={<Button size="sm" variant="outline" loading={renew.isPending}>New key</Button>} />
+        ) : provider.is_configured && <Button size="sm" variant="outline" onClick={() => setAsk('connect')}>{connection.status === 'needs_reauth' || !active ? 'Connect again' : provider.connect_method === 'oauth' ? 'Change access' : provider.connect_method === 'token' ? 'Change token' : 'Change password'}</Button>}
+        {active && <Button size="sm" variant="ghost" onClick={() => setAsk('rename')}>Rename</Button>}
+        <Button size="sm" variant="ghost" onClick={() => setAsk('disconnect')}>{active ? 'Disconnect' : 'Delete history'}</Button>
+      </div>
+      <ConnectDialog provider={provider} connection={connection} open={ask === 'connect'} close={close} />
+      <Dialog open={ask === 'rename'} onOpenChange={close} title={`Rename ${connection.name}`}><RenameForm connection={connection} close={close} /></Dialog>
+      <Dialog open={ask === 'task-lists'} onOpenChange={close} title={`Tasks from ${connection.name}`} description="Tasks from the databases you choose appear under Tasks and in your plan."><TaskListsForm connection={connection} close={close} /></Dialog>
+      <Dialog open={ask === 'renew-key'} onOpenChange={close} title={`New key for ${connection.name}`}>{renew.data && <KeyDetails provider={provider.key} value={renew.data.key} close={close} />}</Dialog>
+      <Dialog open={ask === 'disconnect'} onOpenChange={close} title={active ? `Disconnect ${connection.name}?` : `Delete the history of ${connection.name}?`} description={active ? 'Stored access is deleted and nothing new is collected.' : undefined}><DisconnectForm connection={connection} close={close} /></Dialog>
+    </li>
   )
 }
 
-const imapSchema = z.object({
-  host: z.string().trim().regex(/^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/, 'Enter a server name, such as imap.gmail.com.'),
-  port: z.string().regex(/^\d{1,5}$/, 'Enter a port number.'), username: requiredText(254), password: z.string().min(1, 'This field is required.'),
-})
-
-function ImapForm({ close }: { close: () => void }) {
-  const { form, submit, saving, fail, rootError } = useApiForm({
-    schema: imapSchema, defaults: { host: '', port: '993', username: '', password: '' },
-    save: (v) => call(api.POST('/api/v1/integrations/imap/connect/', { body: { ...v, port: Number(v.port) } })), success: 'Email connected', onSaved: close,
-  })
-  return (
-    <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-[1fr_6rem]">
-      <Field label="IMAP server" error={fail('host')}>{(p) => <Input {...p} autoFocus placeholder="imap.example.com" {...form.register('host')} />}</Field>
-      <Field label="Port" error={fail('port')}>{(p) => <Input {...p} inputMode="numeric" {...form.register('port')} />}</Field>
-      <Field label="Username" error={fail('username')} className="sm:col-span-2">{(p) => <Input {...p} autoComplete="off" {...form.register('username')} />}</Field>
-      <Field label="App password" hint="Create one in your mail account. It is stored encrypted, and only message headers are read." error={fail('password')} className="sm:col-span-2">{(p) => <Input {...p} type="password" autoComplete="new-password" {...form.register('password')} />}</Field>
-      <div className="sm:col-span-2"><FormFooter saving={saving} error={rootError} label="Connect" onCancel={close} /></div>
-    </form>
-  )
-}
-
-function DisconnectDialog({ connection, name, close }: { connection: Connection; name: string; close: () => void }) {
-  const [deleteData, setDeleteData] = useState(false)
-  const disconnect = useAction(() => call(api.DELETE('/api/v1/integrations/connections/{id}/', { params: { path: { id: connection.id }, query: { delete_data: deleteData } } })), { success: `${name} disconnected`, onSuccess: close })
-  return (
-    <div className="grid gap-4">
-      <label className="flex items-start gap-3 text-sm"><Checkbox className="mt-0.5" checked={deleteData} onCheckedChange={(v) => setDeleteData(v === true)} /><span><b className="block font-medium">Also delete everything it collected</b><span className="text-muted-foreground">This cannot be undone. If you leave it off, your history stays.</span></span></label>
-      <div className="flex justify-end gap-2"><Button variant="outline" onClick={close}>Cancel</Button><Button variant="destructive" loading={disconnect.isPending} onClick={() => disconnect.mutate()}>Disconnect</Button></div>
-    </div>
-  )
+function ConnectDialog({ provider, connection, open, close }: { provider: Provider; connection?: Connection; open: boolean; close: () => void }) {
+  const oauth = provider.connect_method === 'oauth'
+  const forms = {
+    oauth: <PermissionsForm provider={provider} connection={connection} />, credentials: <ImapForm close={close} />,
+    token: <TokenForm provider={provider} close={close} />, generated: <KeyForm provider={provider} close={close} />,
+  }
+  return <Dialog open={open} onOpenChange={close} title={connection ? `Connect ${connection.name}` : provider.connect_method === 'generated' ? `New key: ${provider.name}` : `Add ${provider.name}`} description={oauth ? 'Choose what MyLife OS may read. You can change this later.' : undefined}>{forms[provider.connect_method]}</Dialog>
 }
 
 function ProviderPanel({ provider }: { provider: Provider }) {
-  const { timezone } = useUser()
-  const [dialog, setDialog] = useState<'connect' | 'disconnect'>()
-  const { connection } = provider
-  const path = { path: { id: connection?.id ?? '' } }
-  const sync = useAction(() => call(api.POST('/api/v1/integrations/connections/{id}/sync/', { params: path })), { success: 'Synchronisation started' })
-  const update = useAction((body: { auto_sync?: boolean; sync_interval_minutes?: number }) => call(api.PATCH('/api/v1/integrations/connections/{id}/', { params: path, body })))
-  const oauth = provider.connect_method === 'oauth'
-  const syncing = sync.isPending || connection?.is_syncing
-  const intervals = [...new Set([15, 30, 60, 180, 360, 720, 1440, connection?.sync_interval_minutes ?? 60])].sort((a, b) => a - b)
+  const [adding, setAdding] = useState(false)
+  const { connections } = provider
+  const add = provider.connect_method === 'generated' ? 'Create a key' : connections.length ? 'Add account' : `Connect ${provider.name}`
   return (
-    <Panel title={provider.name} note={provider.description} actions={connection ? <Badge tone={STATUS[connection.status][1]}>{STATUS[connection.status][0]}</Badge> : undefined}>
-      {!connection ? (
-        provider.is_configured ? <Button onClick={() => setDialog('connect')}>Connect {provider.name}</Button>
-          : <p className="text-sm text-muted-foreground">Not set up on this server yet. Add the {provider.name} client ID and secret to the server’s .env file; docs/integrations.md has the steps.</p>
-      ) : (
-        <div className="grid gap-3">
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
-            <dt className="text-muted-foreground">Account</dt>
-            <dd className="min-w-0 truncate">{connection.account_url ? <a href={connection.account_url} target="_blank" rel="noreferrer" className="hover:underline">{connection.account_name}</a> : connection.account_name}</dd>
-            {provider.permissions.length > 0 && <><dt className="text-muted-foreground">Can read</dt><dd>{provider.permissions.filter((p) => connection.permissions.includes(p.key)).map((p) => p.label).join(', ') || 'Nothing'}</dd></>}
-            <dt className="text-muted-foreground">Last sync</dt><dd>{formatInstant(connection.last_synced_at, timezone)}</dd>
-          </dl>
-          {connection.last_error && <p role="alert" className="rounded-lg border border-destructive/40 p-2.5 text-sm">{connection.last_error}</p>}
-          <ToggleRow label="Sync automatically" checked={connection.auto_sync} disabled={update.isPending} onCheckedChange={(auto_sync) => update.mutate({ auto_sync })} />
-          {connection.auto_sync && (
-            <label className="flex items-center justify-between gap-3 text-sm font-medium">Every
-              <Select className="w-auto" value={connection.sync_interval_minutes} onChange={(e) => update.mutate({ sync_interval_minutes: Number(e.target.value) })}>{intervals.map((m) => <option key={m} value={m}>{m < 60 ? `${m} minutes` : `${m / 60} hour${m === 60 ? '' : 's'}`}</option>)}</Select>
-            </label>
-          )}
-          <div className="flex flex-wrap gap-2 pt-1">
-            <Button size="sm" variant="outline" loading={syncing} onClick={() => sync.mutate()}>{!syncing && <RefreshCw />}{syncing ? 'Syncing' : 'Sync now'}</Button>
-            <Button size="sm" variant="outline" onClick={() => setDialog('connect')}>{connection.status === 'needs_reauth' ? 'Connect again' : oauth ? 'Change access' : 'Change account'}</Button>
-            <Button size="sm" variant="ghost" onClick={() => setDialog('disconnect')}>Disconnect</Button>
-          </div>
-        </div>
-      )}
-      <Dialog open={dialog === 'connect'} onOpenChange={() => setDialog(undefined)} title={`Connect ${provider.name}`} description={oauth ? 'Choose what MyLife OS may read. You can change this later.' : undefined}>{oauth ? <PermissionsForm provider={provider} /> : <ImapForm close={() => setDialog(undefined)} />}</Dialog>
-      {connection && <Dialog open={dialog === 'disconnect'} onOpenChange={() => setDialog(undefined)} title={`Disconnect ${provider.name}?`} description="Stored access is deleted and syncing stops."><DisconnectDialog connection={connection} name={provider.name} close={() => setDialog(undefined)} /></Dialog>}
+    <Panel title={provider.name} note={provider.description} actions={connections.length > 0 && provider.is_configured && <Button size="sm" variant="outline" onClick={() => setAdding(true)}><Plus />{add}</Button>}>
+      {provider.key === 'browser_extension' && <ExtensionSteps open={!connections.length} />}
+      {connections.length > 0 && <ul className="divide-y">{connections.map((c) => <Account key={c.id} provider={provider} connection={c} />)}</ul>}
+      {!connections.length && provider.is_configured && <Button onClick={() => setAdding(true)}>{add}</Button>}
+      {!provider.is_configured && <p className="text-sm text-muted-foreground">Not set up on this server yet. Add the {provider.name} client ID and secret to the server’s .env file; docs/integrations.md has the steps.</p>}
+      <ConnectDialog provider={provider} open={adding} close={() => setAdding(false)} />
     </Panel>
   )
 }
+
+const ExtensionSteps = ({ open }: { open: boolean }) => (
+  <details open={open} className="mb-4 text-sm">
+    <summary className="cursor-pointer font-medium">Install it in Chrome, Edge or Brave</summary>
+    <ol className="mt-2 list-decimal space-y-1 pl-5">
+      <li><a className="text-accent hover:underline" href="/mylifeos-extension.zip" download>Download the extension</a> and unpack it into a folder that stays where it is.</li>
+      <li>Open <code>chrome://extensions</code>, turn on Developer mode, choose Load unpacked and select the folder.</li>
+      <li>Create a key here, then enter it and the server address on the page the extension opens.</li>
+      <li>Add the sites it may see. The browser hides all others from it.</li>
+    </ol>
+  </details>
+)
 
 function Telegram() {
   const { telegram, timezone } = useUser()
@@ -187,18 +173,21 @@ const RUN: Record<Schema<'SyncRun'>['status'], [string, Tone]> = { running: ['Ru
 
 function SyncHistory() {
   const { timezone } = useUser()
+  const providers = useProviders()
   const [page, setPage] = useState(1)
-  const runs = useQuery({ queryKey: ['sync-runs', page], placeholderData: (p) => p, queryFn: () => call(api.GET('/api/v1/integrations/sync-runs/', { params: { query: { page, page_size: 10 } } })) })
+  const [account, setAccount] = useState('')
+  const query = { page, page_size: 10, ...(account && { connection: account }) }
+  const runs = useQuery({ queryKey: ['sync-runs', query], placeholderData: (p) => p, queryFn: () => call(api.GET('/api/v1/integrations/sync-runs/', { params: { query } })) })
   const counts = (result: unknown) => (result && typeof result === 'object' ? Object.entries(result).filter(([, v]) => typeof v === 'number' && v > 0).map(([k, v]) => `${v} ${k.replaceAll('_', ' ')}`).join(', ') : '')
   return (
-    <Panel title="Sync history">
+    <Panel title="Sync history" actions={<AccountSelect className="w-auto max-w-60" value={account} onChange={(e) => { setAccount(e.target.value); setPage(1) }} />}>
       <Loaded query={runs}>
         {(data) => data.count === 0 ? <Empty title="Nothing synced yet" /> : (
           <>
             <ul className="divide-y">
               {data.results.map((r) => (
                 <li key={r.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2 text-sm">
-                  <span className="font-medium">{NAMES[r.provider] ?? r.provider}</span><Badge tone={RUN[r.status][1]}>{RUN[r.status][0]}</Badge>
+                  <span className="font-medium">{providers.data?.find((p) => p.key === r.provider)?.name ?? r.provider}: {r.account_name}</span><Badge tone={RUN[r.status][1]}>{RUN[r.status][0]}</Badge>
                   <span className="text-muted-foreground">{formatInstant(r.created_at, timezone)}{r.trigger === 'automatic' && ', automatic'}</span>
                   {counts(r.result) && <span>{counts(r.result)}</span>}{r.error && <span className="basis-full break-words text-destructive">{r.error}</span>}
                 </li>
@@ -215,9 +204,9 @@ function SyncHistory() {
 export function IntegrationsPage() {
   const providers = useProviders()
   return (
-    <Page title="Integrations" description="Nothing is collected until you connect it. Access is stored encrypted.">
+    <Page title="Integrations" description="Connect as many accounts of each service as you like. Nothing is collected before that, and access is stored encrypted.">
       <Loaded query={providers} skeleton="h-64">
-        {(rows) => <div className="grid items-start gap-6 lg:grid-cols-2"><Telegram />{rows.map((p) => <ProviderPanel key={p.key} provider={p} />)}<Takeout /></div>}
+        {(rows) => <div className="gap-6 max-lg:grid lg:columns-2 lg:*:mb-6 lg:*:break-inside-avoid"><Telegram />{rows.map((p) => <ProviderPanel key={p.key} provider={p} />)}<Takeout /></div>}
       </Loaded>
       <SyncHistory />
     </Page>
