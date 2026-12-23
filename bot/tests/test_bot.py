@@ -103,3 +103,20 @@ async def test_mini_app_button_needs_https(talk):
         return any(b.web_app for row in menu_keyboard(chat.config).inline_keyboard for b in row)
 
     assert has_button("https://life.example.com") and not has_button("http://localhost:8080")
+
+
+async def test_start_waits_for_telegram(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from aiogram.exceptions import TelegramNetworkError
+
+    from app import main
+
+    sleep = AsyncMock()
+    monkeypatch.setattr(main.asyncio, "sleep", sleep)
+    offline = TelegramNetworkError(method=None, message="offline")
+    bot = SimpleNamespace(set_my_commands=AsyncMock(side_effect=[offline, offline, True]), delete_webhook=AsyncMock())
+    await main.register(bot, SimpleNamespace(mode="polling"), [])
+    assert [call.args[0] for call in sleep.await_args_list] == [5, 10]
+    bot.delete_webhook.assert_awaited_once()

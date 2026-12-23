@@ -4,7 +4,7 @@ from apps.accounts.models import User
 from apps.notifications.services import notify
 
 from .models import Backup
-from .services import apply_retention, create_backup
+from .services import apply_retention, close_interrupted, create_backup
 
 
 def _size(size: int) -> str:
@@ -13,6 +13,7 @@ def _size(size: int) -> str:
 
 @shared_task(name="backups.run")
 def run_backup(trigger: str = Backup.Trigger.SCHEDULED):
+    close_interrupted()
     backup = create_backup(trigger)
     if backup.status == Backup.Status.COMPLETED:
         apply_retention()

@@ -4,7 +4,7 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.backups.models import Backup
-from apps.backups.services import BackupError, create_backup, directory, download_offsite, restore
+from apps.backups.services import BackupError, create_backup, directory, download_offsite, reconcile, restore
 
 
 class Command(BaseCommand):
@@ -36,4 +36,5 @@ class Command(BaseCommand):
         except BackupError as exc:
             raise CommandError(f"Restore failed: {exc}") from exc
         call_command("migrate", interactive=False)  # the backup may come from an older version
+        reconcile()
         self.stdout.write(self.style.SUCCESS("Restored."))

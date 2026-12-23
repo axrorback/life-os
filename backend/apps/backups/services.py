@@ -4,7 +4,7 @@ import hashlib
 import logging
 import os
 import subprocess
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from django.conf import settings
@@ -126,6 +126,42 @@ def apply_retention() -> int:
         Backup.objects.filter(pk=backup.pk).update(file_deleted_at=timezone.now())
         removed += 1
     return removed
+
+
+def close_interrupted() -> int:
+    """A backup whose worker died would look as if it were running forever and block new ones."""
+    return Backup.objects.filter(
+        status=Backup.Status.RUNNING, created_at__lt=timezone.now() - timedelta(hours=1)
+    ).update(status=Backup.Status.FAILED, error="Interrupted before it finished.", finished_at=timezone.now())
+
+
+def reconcile() -> None:
+    """Make the records match the files after a restore. The restored table is older than the
+    directory, and it holds its own backup as still running, because pg_dump saw it that way."""
+    files = {path.name: path for path in directory().glob("*.dump")}
+    for backup in Backup.objects.filter(status__in=[Backup.Status.RUNNING, Backup.Status.COMPLETED]):
+        path = files.pop(backup.filename, None)
+        if path is None:
+            if backup.status == Backup.Status.RUNNING:
+                backup.status, backup.error = Backup.Status.FAILED, "Interrupted before it finished."
+            backup.file_deleted_at = backup.file_deleted_at or timezone.now()
+        else:
+            backup.status, backup.size, backup.sha256 = Backup.Status.COMPLETED, path.stat().st_size, _sha256(path)
+            backup.file_deleted_at = None
+        backup.finished_at = backup.finished_at or timezone.now()
+        backup.save()
+    for path in files.values():
+        made = datetime.fromtimestamp(path.stat().st_mtime, UTC)
+        backup, _ = Backup.objects.update_or_create(
+            filename=path.name,
+            defaults={
+                "status": Backup.Status.COMPLETED,
+                "size": path.stat().st_size,
+                "sha256": _sha256(path),
+                "finished_at": made,
+            },
+        )
+        Backup.objects.filter(pk=backup.pk).update(created_at=made)
 
 
 def restore(path: Path) -> None:

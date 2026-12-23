@@ -10,7 +10,7 @@ from apps.core.api import NotBot, SyncThrottle
 from apps.core.exceptions import DomainError
 
 from .models import Backup
-from .services import file_path, offsite_enabled
+from .services import close_interrupted, file_path, offsite_enabled
 from .tasks import run_backup
 
 
@@ -57,6 +57,7 @@ class BackupViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     @extend_schema(request=None, responses={202: None})
     @action(detail=False, methods=["post"], throttle_classes=[SyncThrottle])
     def run(self, request):
+        close_interrupted()
         if Backup.objects.filter(status=Backup.Status.RUNNING).exists():
             raise DomainError("A backup is already running.", "already_running", 409)
         audit(request, "backups.run")

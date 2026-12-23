@@ -69,3 +69,27 @@ def test_only_the_owner_sees_backups(api, other_user):
     guest = APIClient()
     guest.force_authenticate(other_user)
     assert guest.get("/api/v1/backups/").status_code == 403
+
+
+def test_records_match_the_files_after_a_restore(db, fake_dump, settings):
+    from apps.backups.services import reconcile
+
+    restored, vanished, orphan = (create_backup() for _ in range(3))
+    Backup.objects.filter(pk=restored.pk).update(status="running", size=None, sha256="", finished_at=None)
+    file_path(vanished).unlink()
+    Backup.objects.filter(pk=orphan.pk).delete()
+    reconcile()
+    restored.refresh_from_db()
+    vanished.refresh_from_db()
+    assert restored.status == "completed" and len(restored.sha256) == 64
+    assert vanished.file_deleted_at is not None
+    assert Backup.objects.get(filename=orphan.filename).status == "completed"
+
+
+def test_an_interrupted_backup_does_not_block_the_next(api, fake_dump):
+    stuck = Backup.objects.create(filename="stuck.dump")
+    assert api.post("/api/v1/backups/run/").status_code == 409
+    Backup.objects.filter(pk=stuck.pk).update(created_at=timezone.now() - timedelta(hours=2))
+    assert api.post("/api/v1/backups/run/").status_code == 202
+    stuck.refresh_from_db()
+    assert stuck.status == "failed"
