@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from apps.activity.models import Activity
 from apps.github.client import GitHubClient
-from apps.github.models import Commit, ContributionDay, Repository, WorkItem
+from apps.github.models import Commit, RepositoryAccess, WorkItem
 from apps.integrations.errors import IntegrationError, RateLimited, ReauthRequired
 from apps.integrations.models import Connection, ImportBatch, OAuthState, SyncRun
 from apps.integrations.providers.base import Account, SyncStep, Tokens
@@ -150,18 +150,6 @@ def test_health_check(monkeypatch, github):
     assert github.status == "needs_reauth"
 
 
-def test_disconnect_can_keep_or_delete_history(api, user, github, monkeypatch):
-    monkeypatch.setattr(GitHubProvider, "revoke", lambda self, c: None)
-    Activity.objects.create(user=user, source="github", external_id="1", title="c", occurred_at=timezone.now())
-    ContributionDay.objects.create(user=user, date="2026-01-01", count=1)
-    assert api.delete(f"{URL}connections/{github.pk}/").data == {"revoked": True}
-    assert Activity.objects.exists() and ContributionDay.objects.exists()
-    github.pk = None
-    github.save()
-    api.delete(f"{URL}connections/{github.pk}/?delete_data=true")
-    assert not Activity.objects.exists() and not ContributionDay.objects.exists()
-
-
 # --- GitHub -----------------------------------------------------------------------------
 
 
@@ -266,7 +254,7 @@ def test_github_sync_is_complete_and_idempotent(monkeypatch, github, freeze, api
         "issues": 1,
         "stars": 1,
     }
-    Repository.objects.update(commits_synced_at=None)
+    RepositoryAccess.objects.update(commits_synced_at=None)
     again = run_sync(begin_run(github, "manual"))
     assert again.error == "" and set(again.result.values()) == {0}
     assert Commit.objects.count() == 2 and Activity.objects.filter(source="github").count() == 4

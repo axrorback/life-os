@@ -18,6 +18,10 @@ class Activity(OwnedModel):
         EMAIL = "email", "Email (IMAP)"
         SEARCH = "google_search", "Google Search import"
         BROWSER = "browser", "Browser history import"
+        EXTENSION = "browser_extension", "Browser extension"
+        WAKATIME = "wakatime", "WakaTime"
+        NOTION = "notion", "Notion"
+        WEBHOOK = "webhook", "Webhook"
         TASK = "task", "Tasks"
         HABIT = "habit", "Habits"
         PROJECT = "project", "Projects"
@@ -34,6 +38,8 @@ class Activity(OwnedModel):
         EMAIL = "email"
         SEARCH = "search"
         PAGE_VISIT = "page_visit"
+        CODING = "coding"
+        DOCUMENT = "document"
         TASK = "task"
         HABIT = "habit"
         NOTE = "note"
@@ -52,6 +58,12 @@ class Activity(OwnedModel):
     tags = ArrayField(models.CharField(max_length=40), default=list, blank=True)
     metadata = models.JSONField(default=dict, blank=True)
     external_id = models.CharField(max_length=255, blank=True)
+    connections = models.ManyToManyField(
+        "integrations.Connection",
+        blank=True,
+        related_name="+",
+        help_text="Every account that reported it. A meeting or commit seen by two accounts is one activity.",
+    )
 
     class Meta:
         ordering = ["-occurred_at", "-created_at"]

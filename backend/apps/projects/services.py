@@ -119,3 +119,10 @@ def recent_commits(project, limit: int = 20):
         .select_related("repository")
         .order_by("-authored_at")[:limit]
     )
+
+
+def projects_by_name(user) -> dict[str, Project]:
+    """Projects by lower-case name, and by the short name of a linked repository, which is what
+    editors and other tools call them."""
+    repositories = {name.split("/")[-1]: project for name, project in project_for_repository(user).items()}
+    return repositories | {project.name.lower(): project for project in Project.objects.filter(user=user)}

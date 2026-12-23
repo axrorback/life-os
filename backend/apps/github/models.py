@@ -1,11 +1,12 @@
-from django.conf import settings
 from django.db import models
 
 from apps.core.models import BaseModel, OwnedModel
 
+CONNECTION = "integrations.Connection"
 
-class GitHubProfile(BaseModel):
-    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="github_profile")
+
+class GitHubProfile(OwnedModel):
+    connection = models.OneToOneField(CONNECTION, on_delete=models.CASCADE, related_name="github_profile")
     login = models.CharField(max_length=60)
     name = models.CharField(max_length=255, blank=True)
     bio = models.TextField(blank=True)
@@ -30,12 +31,23 @@ class Repository(OwnedModel):
     forks = models.PositiveIntegerField(default=0)
     open_issues = models.PositiveIntegerField(default=0)
     pushed_at = models.DateTimeField(null=True, blank=True)
-    commits_synced_at = models.DateTimeField(null=True, blank=True)
+    connections = models.ManyToManyField(CONNECTION, through="RepositoryAccess", related_name="+")
 
     class Meta:
         ordering = [models.F("pushed_at").desc(nulls_last=True)]
         verbose_name_plural = "repositories"
         constraints = [models.UniqueConstraint(fields=["user", "github_id"], name="uniq_repository")]
+
+
+class RepositoryAccess(models.Model):
+    """An account that can see a repository. Each account's own commits are synced separately."""
+
+    connection = models.ForeignKey(CONNECTION, on_delete=models.CASCADE, related_name="+")
+    repository = models.ForeignKey(Repository, on_delete=models.CASCADE, related_name="access")
+    commits_synced_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["connection", "repository"], name="uniq_repository_access")]
 
 
 class Commit(BaseModel):
@@ -44,6 +56,7 @@ class Commit(BaseModel):
     message = models.TextField()
     html_url = models.URLField(max_length=500)
     authored_at = models.DateTimeField()
+    connections = models.ManyToManyField(CONNECTION, related_name="+")
 
     class Meta:
         ordering = ["-authored_at"]
@@ -63,6 +76,7 @@ class WorkItem(OwnedModel):
         CLOSED = "closed"
         MERGED = "merged"
 
+    connection = models.ForeignKey(CONNECTION, on_delete=models.CASCADE, related_name="+")
     kind = models.CharField(max_length=12, choices=Kind)
     node_id = models.CharField(max_length=120)
     repository_name = models.CharField(max_length=200)
@@ -81,15 +95,17 @@ class WorkItem(OwnedModel):
 
 
 class ContributionDay(OwnedModel):
-    """One square of GitHub's contribution calendar, exactly as GitHub reports it."""
+    """One square of an account's contribution calendar, exactly as GitHub reports it."""
 
+    connection = models.ForeignKey(CONNECTION, on_delete=models.CASCADE, related_name="+")
     date = models.DateField()
     count = models.PositiveIntegerField()
     level = models.PositiveSmallIntegerField(default=0, help_text="0 to 4, GitHub's own shading.")
 
     class Meta:
         ordering = ["date"]
-        constraints = [models.UniqueConstraint(fields=["user", "date"], name="uniq_contribution_day")]
+        constraints = [models.UniqueConstraint(fields=["connection", "date"], name="uniq_contribution_day")]
+        indexes = [models.Index(fields=["user", "date"])]
 
 
 class Star(OwnedModel):
@@ -98,6 +114,7 @@ class Star(OwnedModel):
     html_url = models.URLField(max_length=500)
     language = models.CharField(max_length=60, blank=True)
     starred_at = models.DateTimeField()
+    connections = models.ManyToManyField(CONNECTION, related_name="+")
 
     class Meta:
         ordering = ["-starred_at"]

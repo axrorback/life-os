@@ -380,7 +380,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Scopes a viewset to request.user. ``queryset`` stays the unfiltered base queryset. */
+        /** @description ``?account=`` limits a list to one connected account. */
         get: operations["github_commits_list"];
         put?: never;
         post?: never;
@@ -429,7 +429,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Scopes a viewset to request.user. ``queryset`` stays the unfiltered base queryset. */
+        /** @description ``?account=`` limits a list to one connected account. */
         get: operations["github_repositories_list"];
         put?: never;
         post?: never;
@@ -446,7 +446,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Scopes a viewset to request.user. ``queryset`` stays the unfiltered base queryset. */
+        /** @description ``?account=`` limits a list to one connected account. */
         get: operations["github_stars_list"];
         put?: never;
         post?: never;
@@ -463,7 +463,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Scopes a viewset to request.user. ``queryset`` stays the unfiltered base queryset. */
+        /** @description ``?account=`` limits a list to one connected account. */
         get: operations["github_work_items_list"];
         put?: never;
         post?: never;
@@ -634,6 +634,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/integrations/{provider}/connect/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Connect an account with a token that the person copied from the provider. */
+        post: operations["integrations_connect_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/{provider}/keys/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Create a key with which a phone, script or the browser extension sends activities. */
+        post: operations["integrations_keys_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/integrations/connections/": {
         parameters: {
             query?: never;
@@ -670,6 +704,23 @@ export interface paths {
         patch: operations["integrations_connections_partial_update"];
         trace?: never;
     };
+    "/api/v1/integrations/connections/{id}/renew-key/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Replace the key of a webhook or browser extension. The old one stops working. */
+        post: operations["integrations_connections_renew_key_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/integrations/connections/{id}/sync/": {
         parameters: {
             query?: never;
@@ -681,6 +732,41 @@ export interface paths {
         put?: never;
         /** @description Scopes a viewset to request.user. ``queryset`` stays the unfiltered base queryset. */
         post: operations["integrations_connections_sync_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/connections/{id}/task-lists/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The lists of this account that can hold tasks, asked from the provider now. */
+        get: operations["integrations_connections_task_lists_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Import tasks from these lists. Open tasks of a list you remove disappear at the next sync. */
+        patch: operations["integrations_connections_task_lists_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/integrations/connections/sync-all/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Sync every account, or every account of one provider. Ones already running are left alone. */
+        post: operations["integrations_connections_sync_all_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -732,6 +818,23 @@ export interface paths {
         get: operations["integrations_imports_retrieve"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/incoming/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Send one activity, or a JSON list of up to 500. */
+        post: operations["integrations_incoming_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1662,6 +1765,21 @@ export interface components {
         Access: {
             readonly access: string;
         };
+        AccountSummary: {
+            contributions_today: number;
+            contributions_week: number;
+            contributions_month: number;
+            contributions_year: number;
+            contributions_total: number;
+            streak: components["schemas"]["Streak"];
+            /** Format: uuid */
+            id: string;
+            name: string;
+            status: components["schemas"]["ConnectionStatusEnum"];
+            /** Format: date-time */
+            last_synced_at: string | null;
+            profile: components["schemas"]["Profile"] | null;
+        };
         ActiveRepository: {
             /** Format: uuid */
             readonly id: string;
@@ -1681,6 +1799,7 @@ export interface components {
             readonly project_name: string;
             duration_seconds?: number | null;
             tags?: string[];
+            readonly accounts: components["schemas"]["ActivityAccount"][];
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -1695,6 +1814,16 @@ export interface components {
             occurred_at: string;
             category?: string;
             readonly metadata: unknown;
+        };
+        ActivityAccount: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        ActivityAccountRequest: {
+            /** Format: uuid */
+            id: string;
+            name: string;
         };
         ActivityRequest: {
             /** Format: uuid */
@@ -1716,13 +1845,17 @@ export interface components {
          *     * `email` - Email (IMAP)
          *     * `google_search` - Google Search import
          *     * `browser` - Browser history import
+         *     * `browser_extension` - Browser extension
+         *     * `wakatime` - WakaTime
+         *     * `notion` - Notion
+         *     * `webhook` - Webhook
          *     * `task` - Tasks
          *     * `habit` - Habits
          *     * `project` - Projects
          *     * `telegram` - Telegram bot
          * @enum {string}
          */
-        ActivitySourceEnum: "manual" | "github" | "google_calendar" | "gmail" | "email" | "google_search" | "browser" | "task" | "habit" | "project" | "telegram";
+        ActivitySourceEnum: "manual" | "github" | "google_calendar" | "gmail" | "email" | "google_search" | "browser" | "browser_extension" | "wakatime" | "notion" | "webhook" | "task" | "habit" | "project" | "telegram";
         /**
          * @description * `general` - General
          *     * `work` - Work
@@ -1734,12 +1867,14 @@ export interface components {
          *     * `email` - Email
          *     * `search` - Search
          *     * `page_visit` - Page Visit
+         *     * `coding` - Coding
+         *     * `document` - Document
          *     * `task` - Task
          *     * `habit` - Habit
          *     * `note` - Note
          * @enum {string}
          */
-        ActivityTypeEnum: "general" | "work" | "study" | "meeting" | "commit" | "pull_request" | "issue" | "email" | "search" | "page_visit" | "task" | "habit" | "note";
+        ActivityTypeEnum: "general" | "work" | "study" | "meeting" | "commit" | "pull_request" | "issue" | "email" | "search" | "page_visit" | "coding" | "document" | "task" | "habit" | "note";
         ApplyTemplateRequest: {
             /** Format: uuid */
             template: string;
@@ -1834,17 +1969,25 @@ export interface components {
         /**
          * @description * `oauth` - oauth
          *     * `credentials` - credentials
+         *     * `token` - token
+         *     * `generated` - generated
          * @enum {string}
          */
-        ConnectMethodEnum: "oauth" | "credentials";
+        ConnectMethodEnum: "oauth" | "credentials" | "token" | "generated";
         Connection: {
             /** Format: uuid */
             readonly id: string;
             readonly provider: string;
             readonly status: components["schemas"]["ConnectionStatusEnum"];
+            /** @description Your label, or the name of the account. */
+            readonly name: string;
+            /** @description Your own name for it, such as "Work". */
+            label?: string;
             readonly account_name: string;
             /** Format: uri */
             readonly account_url: string;
+            /** @description Last characters of a key made here. */
+            readonly key_ending: string;
             /** @description Granted permission keys. */
             readonly permissions: string[];
             auto_sync?: boolean;
@@ -1862,15 +2005,20 @@ export interface components {
          * @description * `connected` - Connected
          *     * `error` - Last sync failed
          *     * `needs_reauth` - Access was revoked or expired
+         *     * `disconnected` - Disconnected, history kept
          * @enum {string}
          */
-        ConnectionStatusEnum: "connected" | "error" | "needs_reauth";
+        ConnectionStatusEnum: "connected" | "error" | "needs_reauth" | "disconnected";
         ContributionDay: {
             /** Format: date */
             date: string;
             count: number;
             /** @description 0 to 4, GitHub's own shading. */
-            level?: number;
+            level: number;
+        };
+        CreateKeyRequest: {
+            /** @description What will use the key, such as "iPhone". */
+            label: string;
         };
         Dashboard: {
             /** Format: date */
@@ -2090,6 +2238,11 @@ export interface components {
             version: string;
         };
         ImapCredentialsRequest: {
+            /**
+             * @description Such as "Work".
+             * @default
+             */
+            label: string;
             host: string;
             /** @default 993 */
             port: number;
@@ -2115,6 +2268,48 @@ export interface components {
             /** Format: binary */
             file: string;
         };
+        IncomingActivityRequest: {
+            title: string;
+            /** @default  */
+            description: string;
+            /** @default general */
+            type: components["schemas"]["IncomingActivityTypeEnum"];
+            /**
+             * Format: date-time
+             * @description Now, when left out.
+             */
+            occurred_at?: string;
+            /** @description Only when it was measured. */
+            duration_seconds?: number | null;
+            /**
+             * @description Name of a project or of its linked repository.
+             * @default
+             */
+            project: string;
+            /** @default  */
+            category: string;
+            tags?: string[];
+            url?: string;
+            /** @description Your own id. Sending it again updates that activity. */
+            id?: string;
+        };
+        /**
+         * @description * `general` - general
+         *     * `work` - work
+         *     * `study` - study
+         *     * `meeting` - meeting
+         *     * `note` - note
+         *     * `coding` - coding
+         *     * `document` - document
+         *     * `page_visit` - page_visit
+         * @enum {string}
+         */
+        IncomingActivityTypeEnum: "general" | "work" | "study" | "meeting" | "note" | "coding" | "document" | "page_visit";
+        IncomingResult: {
+            received: number;
+            /** @description The rest updated activities that were already there. */
+            created: number;
+        };
         ItemStatusRequest: {
             status: components["schemas"]["ItemStatusStatusEnum"];
         };
@@ -2125,6 +2320,11 @@ export interface components {
          * @enum {string}
          */
         ItemStatusStatusEnum: "planned" | "done" | "missed";
+        Key: {
+            connection: components["schemas"]["Connection"];
+            /** @description Shown only now. */
+            key: string;
+        };
         LinkCode: {
             code: string;
             deep_link: string | null;
@@ -2245,23 +2445,25 @@ export interface components {
          */
         OffsiteEnum: "disabled" | "uploaded" | "failed";
         Overview: {
-            is_connected: boolean;
-            /** Format: date-time */
-            last_synced_at: string | null;
-            profile: components["schemas"]["Profile"] | null;
-            commits_today: number;
             contributions_today: number;
             contributions_week: number;
             contributions_month: number;
             contributions_year: number;
             contributions_total: number;
             streak: components["schemas"]["Streak"];
+            is_connected: boolean;
+            /** Format: date-time */
+            last_synced_at: string | null;
+            /** @description Null while several accounts are shown together. */
+            profile: components["schemas"]["Profile"] | null;
+            commits_today: number;
             best_day: components["schemas"]["BestDay"] | null;
             weekdays: components["schemas"]["Weekday"][];
             active_repositories: components["schemas"]["ActiveRepository"][];
             open_pull_requests: number;
             open_issues: number;
             years: number[];
+            accounts: components["schemas"]["AccountSummary"][];
         };
         PaginatedActivityList: {
             /** @example 123 */
@@ -2665,7 +2867,12 @@ export interface components {
             occurred_at?: string;
             category?: string;
         };
+        PatchedChooseTaskListsRequest: {
+            ids?: string[];
+        };
         PatchedConnectionRequest: {
+            /** @description Your own name for it, such as "Work". */
+            label?: string;
             auto_sync?: boolean;
             sync_interval_minutes?: number;
         };
@@ -3208,7 +3415,13 @@ export interface components {
             connect_method: components["schemas"]["ConnectMethodEnum"];
             is_configured: boolean;
             permissions: components["schemas"]["Permission"][];
-            readonly connection: components["schemas"]["Connection"] | null;
+            /** @description Where to get the token, for connect_method token. */
+            setup_url: string;
+            setup_hint: string;
+            /** @description You choose which lists hold tasks. */
+            has_task_lists: boolean;
+            /** @description Every account, disconnected ones last. */
+            readonly connections: components["schemas"]["Connection"][];
         };
         QazoBalance: {
             bomdod: components["schemas"]["QazoCount"];
@@ -3369,8 +3582,6 @@ export interface components {
             open_issues?: number;
             /** Format: date-time */
             pushed_at?: string | null;
-            /** Format: date-time */
-            commits_synced_at?: string | null;
         };
         RequestReportRequest: {
             type: components["schemas"]["ReportTypeEnum"];
@@ -3462,7 +3673,20 @@ export interface components {
             starred_at: string;
         };
         StartOAuthRequest: {
+            /**
+             * @description Such as "Work".
+             * @default
+             */
+            label: string;
+            /**
+             * Format: uuid
+             * @description Renew this account instead of adding one.
+             */
+            connection?: string;
             permissions?: string[];
+        };
+        Started: {
+            started: number;
         };
         /**
          * @description * `open` - Open
@@ -3494,10 +3718,14 @@ export interface components {
             prayers: components["schemas"]["PrayerStreaks"];
             habits: components["schemas"]["HabitStreak"][];
         };
+        SyncAllRequest: {
+            provider?: string;
+        };
         SyncRun: {
             /** Format: uuid */
             readonly id: string;
             readonly provider: string;
+            readonly account_name: string;
             trigger: components["schemas"]["SyncRunTriggerEnum"];
             status?: components["schemas"]["SyncRunStatusEnum"];
             /** Format: date-time */
@@ -3538,6 +3766,11 @@ export interface components {
             /** Format: uuid */
             project?: string | null;
             readonly project_name: string;
+            /** Format: uuid */
+            readonly account: string;
+            readonly account_name: string;
+            readonly provider: string;
+            readonly external_url: string;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -3554,6 +3787,11 @@ export interface components {
             readonly completed_at: string | null;
             /** Format: uuid */
             readonly recurrence: string | null;
+        };
+        TaskList: {
+            id: string;
+            name: string;
+            selected: boolean;
         };
         TaskRequest: {
             /** Format: uuid */
@@ -3655,6 +3893,14 @@ export interface components {
          * @enum {string}
          */
         TimelinessEnum: "on_time" | "late";
+        TokenRequest: {
+            /**
+             * @description Such as "Work".
+             * @default
+             */
+            label: string;
+            token: string;
+        };
         /**
          * @description * `boolean` - Done / not done
          *     * `numeric` - Quantity
@@ -3958,6 +4204,8 @@ export interface operations {
     activity_list: {
         parameters: {
             query?: {
+                /** @description Reported by this account. */
+                account?: string;
                 category?: string;
                 end?: string;
                 is_automatic?: boolean;
@@ -3986,12 +4234,16 @@ export interface operations {
                  *     * `email` - Email (IMAP)
                  *     * `google_search` - Google Search import
                  *     * `browser` - Browser history import
+                 *     * `browser_extension` - Browser extension
+                 *     * `wakatime` - WakaTime
+                 *     * `notion` - Notion
+                 *     * `webhook` - Webhook
                  *     * `task` - Tasks
                  *     * `habit` - Habits
                  *     * `project` - Projects
                  *     * `telegram` - Telegram bot
                  */
-                source?: ("browser" | "email" | "github" | "gmail" | "google_calendar" | "google_search" | "habit" | "manual" | "project" | "task" | "telegram")[];
+                source?: ("browser" | "browser_extension" | "email" | "github" | "gmail" | "google_calendar" | "google_search" | "habit" | "manual" | "notion" | "project" | "task" | "telegram" | "wakatime" | "webhook")[];
                 start?: string;
                 tag?: string;
                 /**
@@ -4005,11 +4257,13 @@ export interface operations {
                  *     * `email` - Email
                  *     * `search` - Search
                  *     * `page_visit` - Page Visit
+                 *     * `coding` - Coding
+                 *     * `document` - Document
                  *     * `task` - Task
                  *     * `habit` - Habit
                  *     * `note` - Note
                  */
-                type?: ("commit" | "email" | "general" | "habit" | "issue" | "meeting" | "note" | "page_visit" | "pull_request" | "search" | "study" | "task" | "work")[];
+                type?: ("coding" | "commit" | "document" | "email" | "general" | "habit" | "issue" | "meeting" | "note" | "page_visit" | "pull_request" | "search" | "study" | "task" | "work")[];
             };
             header?: never;
             path?: never;
@@ -4379,6 +4633,8 @@ export interface operations {
     github_commits_list: {
         parameters: {
             query?: {
+                /** @description Only this connected account. All accounts together when left out. */
+                account?: string;
                 authored_at__gte?: string;
                 authored_at__lt?: string;
                 /** @description Which field to use when ordering the results. */
@@ -4410,6 +4666,8 @@ export interface operations {
     github_contributions_list: {
         parameters: {
             query?: {
+                /** @description Only this connected account. All accounts together when left out. */
+                account?: string;
                 end?: string;
                 /**
                  * @description * `today` - today
@@ -4439,7 +4697,10 @@ export interface operations {
     };
     github_overview_retrieve: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only this connected account. All accounts together when left out. */
+                account?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4459,6 +4720,8 @@ export interface operations {
     github_repositories_list: {
         parameters: {
             query?: {
+                /** @description Only this connected account. All accounts together when left out. */
+                account?: string;
                 is_archived?: boolean;
                 is_fork?: boolean;
                 is_private?: boolean;
@@ -4491,6 +4754,8 @@ export interface operations {
     github_stars_list: {
         parameters: {
             query?: {
+                /** @description Only this connected account. All accounts together when left out. */
+                account?: string;
                 /** @description Which field to use when ordering the results. */
                 ordering?: string;
                 /** @description A page number within the paginated result set. */
@@ -4519,6 +4784,8 @@ export interface operations {
     github_work_items_list: {
         parameters: {
             query?: {
+                /** @description Only this connected account. All accounts together when left out. */
+                account?: string;
                 /**
                  * @description * `pull_request` - Pull Request
                  *     * `issue` - Issue
@@ -4955,6 +5222,60 @@ export interface operations {
             };
         };
     };
+    integrations_connect_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TokenRequest"];
+                "multipart/form-data": components["schemas"]["TokenRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Connection"];
+                };
+            };
+        };
+    };
+    integrations_keys_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateKeyRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CreateKeyRequest"];
+                "multipart/form-data": components["schemas"]["CreateKeyRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Key"];
+                };
+            };
+        };
+    };
     integrations_connections_list: {
         parameters: {
             query?: {
@@ -4964,8 +5285,16 @@ export interface operations {
                 page?: number;
                 /** @description Number of results to return per page. */
                 page_size?: number;
+                provider?: string;
                 /** @description A search term. */
                 search?: string;
+                /**
+                 * @description * `connected` - Connected
+                 *     * `error` - Last sync failed
+                 *     * `needs_reauth` - Access was revoked or expired
+                 *     * `disconnected` - Disconnected, history kept
+                 */
+                status?: "connected" | "disconnected" | "error" | "needs_reauth";
             };
             header?: never;
             path?: never;
@@ -5060,6 +5389,28 @@ export interface operations {
             };
         };
     };
+    integrations_connections_renew_key_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this connection. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Key"];
+                };
+            };
+        };
+    };
     integrations_connections_sync_create: {
         parameters: {
             query?: never;
@@ -5078,6 +5429,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SyncRun"];
+                };
+            };
+        };
+    };
+    integrations_connections_task_lists_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this connection. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskList"][];
+                };
+            };
+        };
+    };
+    integrations_connections_task_lists_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this connection. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedChooseTaskListsRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedChooseTaskListsRequest"];
+                "multipart/form-data": components["schemas"]["PatchedChooseTaskListsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Connection"];
+                };
+            };
+        };
+    };
+    integrations_connections_sync_all_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SyncAllRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SyncAllRequest"];
+                "multipart/form-data": components["schemas"]["SyncAllRequest"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Started"];
                 };
             };
         };
@@ -5180,6 +5606,31 @@ export interface operations {
             };
         };
     };
+    integrations_incoming_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IncomingActivityRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["IncomingActivityRequest"];
+                "multipart/form-data": components["schemas"]["IncomingActivityRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncomingResult"];
+                };
+            };
+        };
+    };
     integrations_providers_list: {
         parameters: {
             query?: never;
@@ -5202,6 +5653,7 @@ export interface operations {
     integrations_sync_runs_list: {
         parameters: {
             query?: {
+                connection?: string;
                 connection__provider?: string;
                 /** @description Which field to use when ordering the results. */
                 ordering?: string;
@@ -7113,6 +7565,8 @@ export interface operations {
     tasks_list: {
         parameters: {
             query?: {
+                /** @description Imported from this account. */
+                account?: string;
                 /**
                  * @description Open tasks by due date. 'today' also contains tasks completed today.
                  *

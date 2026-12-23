@@ -10,10 +10,11 @@ from django.utils.dateparse import parse_datetime
 
 from apps.activity.models import Activity
 from apps.activity.services import ingest
+from apps.core.accounts import link, only_from
 from apps.projects.services import project_for_repository
 
 from .client import GitHubClient
-from .models import Commit, ContributionDay, GitHubProfile, Repository, Star, WorkItem
+from .models import Commit, ContributionDay, GitHubProfile, Repository, RepositoryAccess, Star, WorkItem
 
 LEVELS = {"NONE": 0, "FIRST_QUARTILE": 1, "SECOND_QUARTILE": 2, "THIRD_QUARTILE": 3, "FOURTH_QUARTILE": 4}
 COMMIT_OVERLAP = timedelta(days=2)
@@ -34,11 +35,12 @@ query($cursor: String) {
 }"""
 
 
-def sync_profile(user, client: GitHubClient) -> int:
+def sync_profile(connection, client: GitHubClient) -> int:
     data = client.get("/user")
     _, created = GitHubProfile.objects.update_or_create(
-        user=user,
+        connection=connection,
         defaults={
+            "user": connection.user,
             "login": data["login"],
             "name": data.get("name") or "",
             "bio": data.get("bio") or "",
@@ -53,8 +55,9 @@ def sync_profile(user, client: GitHubClient) -> int:
     return int(created)
 
 
-def sync_repositories(user, client: GitHubClient) -> int:
-    before = Repository.objects.filter(user=user).count()
+def sync_repositories(connection, client: GitHubClient) -> int:
+    user, visible = connection.user, RepositoryAccess.objects.filter(connection=connection)
+    before = visible.count()
     for page in client.pages("/user/repos", sort="pushed"):
         rows = [
             Repository(
@@ -94,15 +97,17 @@ def sync_repositories(user, client: GitHubClient) -> int:
                 "updated_at",
             ],
         )
+        stored = Repository.objects.filter(user=user, github_id__in=[row.github_id for row in rows])
+        link(Repository, connection, stored.order_by().values_list("pk", flat=True))
     # Repositories that vanished keep their rows: their history stays part of the user's past.
-    return Repository.objects.filter(user=user).count() - before
+    return visible.count() - before
 
 
-def sync_contributions(user, client: GitHubClient) -> int:
+def sync_contributions(connection, client: GitHubClient) -> int:
     """The first run loads every year GitHub has. Later runs refresh this year and the last one."""
     today = timezone.now().date()
     years = client.graphql(YEARS_QUERY)["viewer"]["contributionsCollection"]["contributionYears"]
-    existing = ContributionDay.objects.filter(user=user)
+    existing = ContributionDay.objects.filter(connection=connection)
     if existing.exists():
         years = [year for year in years if year >= today.year - 1]
     before = existing.count()
@@ -111,7 +116,8 @@ def sync_contributions(user, client: GitHubClient) -> int:
         calendar = data["viewer"]["contributionsCollection"]["contributionCalendar"]
         rows = [
             ContributionDay(
-                user=user,
+                user=connection.user,
+                connection=connection,
                 date=date.fromisoformat(d["date"]),
                 count=d["contributionCount"],
                 level=LEVELS.get(d["contributionLevel"], 0),
@@ -125,36 +131,39 @@ def sync_contributions(user, client: GitHubClient) -> int:
         ContributionDay.objects.bulk_create(
             rows,
             update_conflicts=True,
-            unique_fields=["user", "date"],
+            unique_fields=["connection", "date"],
             update_fields=["count", "level", "updated_at"],
         )
     return existing.count() - before
 
 
-def sync_commits(user, client: GitHubClient) -> int:
-    """Commits the user authored, from repositories pushed to since their last sync. Progress is
+def sync_commits(connection, client: GitHubClient) -> int:
+    """Commits the account authored, from repositories pushed to since their last sync. Progress is
     saved per repository, so hitting the rate limit half-way loses nothing."""
-    login = GitHubProfile.objects.get(user=user).login
-    projects = project_for_repository(user)
-    stale = Repository.objects.filter(user=user, pushed_at__isnull=False).filter(
-        Q(commits_synced_at__isnull=True) | Q(pushed_at__gt=F("commits_synced_at"))
+    login = GitHubProfile.objects.get(connection=connection).login
+    projects = project_for_repository(connection.user)
+    stale = (
+        RepositoryAccess.objects.filter(connection=connection, repository__pushed_at__isnull=False)
+        .filter(Q(commits_synced_at__isnull=True) | Q(repository__pushed_at__gt=F("commits_synced_at")))
+        .select_related("repository")
+        .order_by("-repository__pushed_at")
     )
     created = 0
-    for repository in stale:
-        started = timezone.now()
+    for access in stale:
+        repository, started = access.repository, timezone.now()
         params = {"author": login}
-        if repository.commits_synced_at:
-            params["since"] = (repository.commits_synced_at - COMMIT_OVERLAP).strftime("%Y-%m-%dT%H:%M:%SZ")
+        if access.commits_synced_at:
+            params["since"] = (access.commits_synced_at - COMMIT_OVERLAP).strftime("%Y-%m-%dT%H:%M:%SZ")
         path = f"/repos/{repository.full_name}/commits"
         # 409: empty repository. 404 and 451: gone, or access lost.
         for page in client.pages(path, empty_statuses=(404, 409, 451), **params):
             with transaction.atomic():
-                created += _store_commits(user, repository, page, projects.get(repository.full_name.lower()))
-        Repository.objects.filter(pk=repository.pk).update(commits_synced_at=started)
+                created += _store_commits(connection, repository, page, projects.get(repository.full_name.lower()))
+        RepositoryAccess.objects.filter(pk=access.pk).update(commits_synced_at=started)
     return created
 
 
-def _store_commits(user, repository, page: list[dict], project) -> int:
+def _store_commits(connection, repository, page: list[dict], project) -> int:
     rows = [
         Commit(
             repository=repository,
@@ -165,10 +174,12 @@ def _store_commits(user, repository, page: list[dict], project) -> int:
         )
         for c in page
     ]
-    known = set(repository.commits.filter(sha__in=[r.sha for r in rows]).values_list("sha", flat=True))
+    stored = repository.commits.filter(sha__in=[r.sha for r in rows]).order_by()
+    known = set(stored.values_list("sha", flat=True))
     Commit.objects.bulk_create(rows, ignore_conflicts=True)
+    link(Commit, connection, stored.values_list("pk", flat=True))
     ingest(
-        user,
+        connection.user,
         Activity.Source.GITHUB,
         [
             {
@@ -181,14 +192,16 @@ def _store_commits(user, repository, page: list[dict], project) -> int:
             }
             for row in rows
         ],
+        connection=connection,
     )
     return sum(row.sha not in known for row in rows)
 
 
-def sync_work_items(user, client: GitHubClient, kind: str) -> int:
+def sync_work_items(connection, client: GitHubClient, kind: str) -> int:
     """Newest-updated first, stopping where the last sync left off."""
     field = {"pull_request": "pullRequests", "issue": "issues"}[kind]
-    existing = WorkItem.objects.filter(user=user, kind=kind)
+    user = connection.user
+    existing = WorkItem.objects.filter(connection=connection, kind=kind)
     latest = existing.order_by("-remote_updated_at").values_list("remote_updated_at", flat=True).first()
     before, projects, cursor = existing.count(), project_for_repository(user), None
     while True:
@@ -196,6 +209,7 @@ def sync_work_items(user, client: GitHubClient, kind: str) -> int:
         rows = [
             WorkItem(
                 user=user,
+                connection=connection,
                 kind=kind,
                 node_id=n["id"],
                 repository_name=n["repository"]["nameWithOwner"],
@@ -231,6 +245,7 @@ def sync_work_items(user, client: GitHubClient, kind: str) -> int:
                     }
                     for row in rows
                 ],
+                connection=connection,
             )
         reached_known = latest and rows and rows[-1].remote_updated_at < latest
         if reached_known or not data["pageInfo"]["hasNextPage"]:
@@ -238,8 +253,10 @@ def sync_work_items(user, client: GitHubClient, kind: str) -> int:
         cursor = data["pageInfo"]["endCursor"]
 
 
-def sync_stars(user, client: GitHubClient) -> int:
-    seen, before = set(), Star.objects.filter(user=user).count()
+def sync_stars(connection, client: GitHubClient) -> int:
+    user = connection.user
+    links = Star.connections.through.objects.filter(connection=connection)
+    seen, before = set(), links.count()
     for page in client.pages("/user/starred", accept="application/vnd.github.star+json"):
         rows = [
             Star(
@@ -253,12 +270,21 @@ def sync_stars(user, client: GitHubClient) -> int:
             for s in page
         ]
         Star.objects.bulk_create(rows, ignore_conflicts=True)
-        seen |= {row.repository_name for row in rows}
-    Star.objects.filter(user=user).exclude(repository_name__in=seen).delete()  # unstarred
-    return max(0, Star.objects.filter(user=user).count() - before)
+        names = {row.repository_name for row in rows}
+        stored = Star.objects.filter(user=user, repository_name__in=names).order_by()
+        link(Star, connection, stored.values_list("pk", flat=True))
+        seen |= names
+    links.exclude(star__repository_name__in=seen).delete()  # unstarred
+    Star.objects.filter(user=user, connections=None).delete()
+    return max(0, links.count() - before)
 
 
 @transaction.atomic
-def delete_all(user) -> None:
-    for model in (Repository, WorkItem, ContributionDay, Star, GitHubProfile):
-        model.objects.filter(user=user).delete()
+def delete_collected(connection) -> None:
+    """Delete what only this account knows. The rows that belong to it alone go with the connection."""
+    for rows in (
+        Star.objects.filter(user=connection.user),
+        Commit.objects.filter(repository__user=connection.user),
+        Repository.objects.filter(user=connection.user),
+    ):
+        only_from(rows, connection).delete()

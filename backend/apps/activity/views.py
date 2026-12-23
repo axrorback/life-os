@@ -26,15 +26,22 @@ class SecondsField(serializers.IntegerField):
         return int(value.total_seconds())
 
 
+class ActivityAccountSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    name = serializers.CharField()
+
+
 class ActivitySerializer(serializers.ModelSerializer):
     project = OwnedRelatedField(queryset=Project.objects.all(), allow_null=True, required=False)
     project_name = serializers.CharField(source="project.name", read_only=True, default=None)
     duration_seconds = SecondsField(source="duration", allow_null=True, required=False)
     tags = serializers.ListField(child=serializers.CharField(max_length=40), required=False, max_length=20)
 
+    accounts = ActivityAccountSerializer(source="connections", many=True, read_only=True)
+
     class Meta:
         model = Activity
-        exclude = ["user", "external_id", "duration"]
+        exclude = ["user", "external_id", "duration", "connections"]
         read_only_fields = ["source", "is_automatic", "metadata"]
 
     def validate(self, attrs):
@@ -51,6 +58,7 @@ class ActivityFilter(django_filters.FilterSet):
     end = django_filters.DateFilter(method="filter_end")
     source = django_filters.MultipleChoiceFilter(choices=Activity.Source.choices)
     type = django_filters.MultipleChoiceFilter(choices=Activity.Type.choices)
+    account = django_filters.UUIDFilter(field_name="connections", help_text="Reported by this account.")
     tag = django_filters.CharFilter(field_name="tags", method="filter_tag")
 
     class Meta:
@@ -72,7 +80,7 @@ class ActivityFilter(django_filters.FilterSet):
 
 
 class ActivityViewSet(OwnedModelViewSet):
-    queryset = Activity.objects.select_related("project")
+    queryset = Activity.objects.select_related("project").prefetch_related("connections")
     serializer_class = ActivitySerializer
     filterset_class = ActivityFilter
     search_fields = ["title", "description"]

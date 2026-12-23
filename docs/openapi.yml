@@ -228,6 +228,12 @@ paths:
       description: CRUD on the caller's own records, with every write audited.
       parameters:
       - in: query
+        name: account
+        schema:
+          type: string
+          format: uuid
+        description: Reported by this account.
+      - in: query
         name: category
         schema:
           type: string
@@ -293,6 +299,7 @@ paths:
             type: string
             enum:
             - browser
+            - browser_extension
             - email
             - github
             - gmail
@@ -300,9 +307,12 @@ paths:
             - google_search
             - habit
             - manual
+            - notion
             - project
             - task
             - telegram
+            - wakatime
+            - webhook
         description: |-
           * `manual` - Manual
           * `github` - GitHub
@@ -311,6 +321,10 @@ paths:
           * `email` - Email (IMAP)
           * `google_search` - Google Search import
           * `browser` - Browser history import
+          * `browser_extension` - Browser extension
+          * `wakatime` - WakaTime
+          * `notion` - Notion
+          * `webhook` - Webhook
           * `task` - Tasks
           * `habit` - Habits
           * `project` - Projects
@@ -333,7 +347,9 @@ paths:
           items:
             type: string
             enum:
+            - coding
             - commit
+            - document
             - email
             - general
             - habit
@@ -357,6 +373,8 @@ paths:
           * `email` - Email
           * `search` - Search
           * `page_visit` - Page Visit
+          * `coding` - Coding
+          * `document` - Document
           * `task` - Task
           * `habit` - Habit
           * `note` - Note
@@ -825,9 +843,15 @@ paths:
   /api/v1/github/commits/:
     get:
       operationId: github_commits_list
-      description: Scopes a viewset to request.user. ``queryset`` stays the unfiltered
-        base queryset.
+      description: '``?account=`` limits a list to one connected account.'
       parameters:
+      - in: query
+        name: account
+        schema:
+          type: string
+          format: uuid
+        description: Only this connected account. All accounts together when left
+          out.
       - in: query
         name: authored_at__gte
         schema:
@@ -884,6 +908,13 @@ paths:
       operationId: github_contributions_list
       parameters:
       - in: query
+        name: account
+        schema:
+          type: string
+          format: uuid
+        description: Only this connected account. All accounts together when left
+          out.
+      - in: query
         name: end
         schema:
           type: string
@@ -927,6 +958,14 @@ paths:
   /api/v1/github/overview/:
     get:
       operationId: github_overview_retrieve
+      parameters:
+      - in: query
+        name: account
+        schema:
+          type: string
+          format: uuid
+        description: Only this connected account. All accounts together when left
+          out.
       tags:
       - github
       security:
@@ -942,9 +981,15 @@ paths:
   /api/v1/github/repositories/:
     get:
       operationId: github_repositories_list
-      description: Scopes a viewset to request.user. ``queryset`` stays the unfiltered
-        base queryset.
+      description: '``?account=`` limits a list to one connected account.'
       parameters:
+      - in: query
+        name: account
+        schema:
+          type: string
+          format: uuid
+        description: Only this connected account. All accounts together when left
+          out.
       - in: query
         name: is_archived
         schema:
@@ -1000,9 +1045,15 @@ paths:
   /api/v1/github/stars/:
     get:
       operationId: github_stars_list
-      description: Scopes a viewset to request.user. ``queryset`` stays the unfiltered
-        base queryset.
+      description: '``?account=`` limits a list to one connected account.'
       parameters:
+      - in: query
+        name: account
+        schema:
+          type: string
+          format: uuid
+        description: Only this connected account. All accounts together when left
+          out.
       - name: ordering
         required: false
         in: query
@@ -1042,9 +1093,15 @@ paths:
   /api/v1/github/work-items/:
     get:
       operationId: github_work_items_list
-      description: Scopes a viewset to request.user. ``queryset`` stays the unfiltered
-        base queryset.
+      description: '``?account=`` limits a list to one connected account.'
       parameters:
+      - in: query
+        name: account
+        schema:
+          type: string
+          format: uuid
+        description: Only this connected account. All accounts together when left
+          out.
       - in: query
         name: kind
         schema:
@@ -1610,6 +1667,76 @@ paths:
               schema:
                 $ref: '#/components/schemas/Connection'
           description: ''
+  /api/v1/integrations/{provider}/connect/:
+    post:
+      operationId: integrations_connect_create
+      description: Connect an account with a token that the person copied from the
+        provider.
+      parameters:
+      - in: path
+        name: provider
+        schema:
+          type: string
+        required: true
+      tags:
+      - integrations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenRequest'
+        required: true
+      security:
+      - botService: []
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Connection'
+          description: ''
+  /api/v1/integrations/{provider}/keys/:
+    post:
+      operationId: integrations_keys_create
+      description: Create a key with which a phone, script or the browser extension
+        sends activities.
+      parameters:
+      - in: path
+        name: provider
+        schema:
+          type: string
+        required: true
+      tags:
+      - integrations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateKeyRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CreateKeyRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CreateKeyRequest'
+        required: true
+      security:
+      - botService: []
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Key'
+          description: ''
   /api/v1/integrations/connections/:
     get:
       operationId: integrations_connections_list
@@ -1634,12 +1761,30 @@ paths:
         description: Number of results to return per page.
         schema:
           type: integer
+      - in: query
+        name: provider
+        schema:
+          type: string
       - name: search
         required: false
         in: query
         description: A search term.
         schema:
           type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - connected
+          - disconnected
+          - error
+          - needs_reauth
+        description: |-
+          * `connected` - Connected
+          * `error` - Last sync failed
+          * `needs_reauth` - Access was revoked or expired
+          * `disconnected` - Disconnected, history kept
       tags:
       - integrations
       security:
@@ -1744,6 +1889,31 @@ paths:
                   revoked:
                     type: boolean
           description: ''
+  /api/v1/integrations/connections/{id}/renew-key/:
+    post:
+      operationId: integrations_connections_renew_key_create
+      description: Replace the key of a webhook or browser extension. The old one
+        stops working.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this connection.
+        required: true
+      tags:
+      - integrations
+      security:
+      - botService: []
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Key'
+          description: ''
   /api/v1/integrations/connections/{id}/sync/:
     post:
       operationId: integrations_connections_sync_create
@@ -1768,6 +1938,96 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SyncRun'
+          description: ''
+  /api/v1/integrations/connections/{id}/task-lists/:
+    get:
+      operationId: integrations_connections_task_lists_list
+      description: The lists of this account that can hold tasks, asked from the provider
+        now.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this connection.
+        required: true
+      tags:
+      - integrations
+      security:
+      - botService: []
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TaskList'
+          description: ''
+    patch:
+      operationId: integrations_connections_task_lists_partial_update
+      description: Import tasks from these lists. Open tasks of a list you remove
+        disappear at the next sync.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this connection.
+        required: true
+      tags:
+      - integrations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedChooseTaskListsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedChooseTaskListsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedChooseTaskListsRequest'
+      security:
+      - botService: []
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Connection'
+          description: ''
+  /api/v1/integrations/connections/sync-all/:
+    post:
+      operationId: integrations_connections_sync_all_create
+      description: Sync every account, or every account of one provider. Ones already
+        running are left alone.
+      tags:
+      - integrations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SyncAllRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SyncAllRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SyncAllRequest'
+      security:
+      - botService: []
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Started'
           description: ''
   /api/v1/integrations/imap/connect/:
     post:
@@ -1885,6 +2145,47 @@ paths:
               schema:
                 $ref: '#/components/schemas/ImportBatch'
           description: ''
+  /api/v1/integrations/incoming/:
+    post:
+      operationId: integrations_incoming_create
+      description: Send one activity, or a JSON list of up to 500.
+      tags:
+      - integrations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IncomingActivityRequest'
+            examples:
+              OneActivity:
+                value:
+                  title: Gym
+                  duration_seconds: 3600
+                  category: Sport
+                summary: One activity
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/IncomingActivityRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/IncomingActivityRequest'
+        required: true
+      security:
+      - sourceKey: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncomingResult'
+              examples:
+                OneActivity:
+                  value:
+                    title: Gym
+                    duration_seconds: 3600
+                    category: Sport
+                  summary: One activity
+          description: ''
   /api/v1/integrations/providers/:
     get:
       operationId: integrations_providers_list
@@ -1908,6 +2209,11 @@ paths:
       description: Scopes a viewset to request.user. ``queryset`` stays the unfiltered
         base queryset.
       parameters:
+      - in: query
+        name: connection
+        schema:
+          type: string
+          format: uuid
       - in: query
         name: connection__provider
         schema:
@@ -4243,6 +4549,12 @@ paths:
       description: CRUD on the caller's own records, with every write audited.
       parameters:
       - in: query
+        name: account
+        schema:
+          type: string
+          format: uuid
+        description: Imported from this account.
+      - in: query
         name: bucket
         schema:
           type: string
@@ -4613,6 +4925,48 @@ components:
           readOnly: true
       required:
       - access
+    AccountSummary:
+      type: object
+      properties:
+        contributions_today:
+          type: integer
+        contributions_week:
+          type: integer
+        contributions_month:
+          type: integer
+        contributions_year:
+          type: integer
+        contributions_total:
+          type: integer
+        streak:
+          $ref: '#/components/schemas/Streak'
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        status:
+          $ref: '#/components/schemas/ConnectionStatusEnum'
+        last_synced_at:
+          type: string
+          format: date-time
+          nullable: true
+        profile:
+          allOf:
+          - $ref: '#/components/schemas/Profile'
+          nullable: true
+      required:
+      - contributions_month
+      - contributions_today
+      - contributions_total
+      - contributions_week
+      - contributions_year
+      - id
+      - last_synced_at
+      - name
+      - profile
+      - status
+      - streak
     ActiveRepository:
       type: object
       properties:
@@ -4664,6 +5018,11 @@ components:
             type: string
             maxLength: 40
           maxItems: 20
+        accounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivityAccount'
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -4696,6 +5055,7 @@ components:
         metadata:
           readOnly: true
       required:
+      - accounts
       - created_at
       - id
       - is_automatic
@@ -4705,6 +5065,29 @@ components:
       - source
       - title
       - updated_at
+    ActivityAccount:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+      required:
+      - id
+      - name
+    ActivityAccountRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+      required:
+      - id
+      - name
     ActivityRequest:
       type: object
       properties:
@@ -4748,6 +5131,10 @@ components:
       - email
       - google_search
       - browser
+      - browser_extension
+      - wakatime
+      - notion
+      - webhook
       - task
       - habit
       - project
@@ -4761,6 +5148,10 @@ components:
         * `email` - Email (IMAP)
         * `google_search` - Google Search import
         * `browser` - Browser history import
+        * `browser_extension` - Browser extension
+        * `wakatime` - WakaTime
+        * `notion` - Notion
+        * `webhook` - Webhook
         * `task` - Tasks
         * `habit` - Habits
         * `project` - Projects
@@ -4777,6 +5168,8 @@ components:
       - email
       - search
       - page_visit
+      - coding
+      - document
       - task
       - habit
       - note
@@ -4792,6 +5185,8 @@ components:
         * `email` - Email
         * `search` - Search
         * `page_visit` - Page Visit
+        * `coding` - Coding
+        * `document` - Document
         * `task` - Task
         * `habit` - Habit
         * `note` - Note
@@ -5003,10 +5398,14 @@ components:
       enum:
       - oauth
       - credentials
+      - token
+      - generated
       type: string
       description: |-
         * `oauth` - oauth
         * `credentials` - credentials
+        * `token` - token
+        * `generated` - generated
     Connection:
       type: object
       properties:
@@ -5021,6 +5420,14 @@ components:
           allOf:
           - $ref: '#/components/schemas/ConnectionStatusEnum'
           readOnly: true
+        name:
+          type: string
+          readOnly: true
+          description: Your label, or the name of the account.
+        label:
+          type: string
+          description: Your own name for it, such as "Work".
+          maxLength: 60
         account_name:
           type: string
           readOnly: true
@@ -5028,6 +5435,10 @@ components:
           type: string
           format: uri
           readOnly: true
+        key_ending:
+          type: string
+          readOnly: true
+          description: Last characters of a key made here.
         permissions:
           type: array
           items:
@@ -5066,9 +5477,11 @@ components:
       - created_at
       - id
       - is_syncing
+      - key_ending
       - last_attempt_at
       - last_error
       - last_synced_at
+      - name
       - permissions
       - provider
       - status
@@ -5077,11 +5490,13 @@ components:
       - connected
       - error
       - needs_reauth
+      - disconnected
       type: string
       description: |-
         * `connected` - Connected
         * `error` - Last sync failed
         * `needs_reauth` - Access was revoked or expired
+        * `disconnected` - Disconnected, history kept
     ContributionDay:
       type: object
       properties:
@@ -5090,16 +5505,23 @@ components:
           format: date
         count:
           type: integer
-          maximum: 2147483647
-          minimum: 0
         level:
           type: integer
-          maximum: 32767
-          minimum: 0
           description: 0 to 4, GitHub's own shading.
       required:
       - count
       - date
+      - level
+    CreateKeyRequest:
+      type: object
+      properties:
+        label:
+          type: string
+          minLength: 1
+          description: What will use the key, such as "iPhone".
+          maxLength: 60
+      required:
+      - label
     Dashboard:
       type: object
       properties:
@@ -5654,6 +6076,11 @@ components:
     ImapCredentialsRequest:
       type: object
       properties:
+        label:
+          type: string
+          default: ''
+          description: Such as "Work".
+          maxLength: 60
         host:
           type: string
           minLength: 1
@@ -5732,6 +6159,93 @@ components:
           writeOnly: true
       required:
       - file
+    IncomingActivityRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 300
+        description:
+          type: string
+          default: ''
+          maxLength: 5000
+        type:
+          allOf:
+          - $ref: '#/components/schemas/IncomingActivityTypeEnum'
+          default: general
+        occurred_at:
+          type: string
+          format: date-time
+          description: Now, when left out.
+        duration_seconds:
+          type: integer
+          maximum: 604800
+          minimum: 1
+          nullable: true
+          description: Only when it was measured.
+        project:
+          type: string
+          default: ''
+          description: Name of a project or of its linked repository.
+          maxLength: 120
+        category:
+          type: string
+          default: ''
+          maxLength: 60
+        tags:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 40
+          maxItems: 20
+        url:
+          oneOf:
+          - type: string
+            format: uri
+            default: ''
+            maxLength: 1000
+          - type: string
+            maxLength: 0
+        id:
+          type: string
+          minLength: 1
+          description: Your own id. Sending it again updates that activity.
+          maxLength: 120
+      required:
+      - title
+    IncomingActivityTypeEnum:
+      enum:
+      - general
+      - work
+      - study
+      - meeting
+      - note
+      - coding
+      - document
+      - page_visit
+      type: string
+      description: |-
+        * `general` - general
+        * `work` - work
+        * `study` - study
+        * `meeting` - meeting
+        * `note` - note
+        * `coding` - coding
+        * `document` - document
+        * `page_visit` - page_visit
+    IncomingResult:
+      type: object
+      properties:
+        received:
+          type: integer
+        created:
+          type: integer
+          description: The rest updated activities that were already there.
+      required:
+      - created
+      - received
     ItemStatusRequest:
       type: object
       properties:
@@ -5749,6 +6263,17 @@ components:
         * `planned` - planned
         * `done` - done
         * `missed` - missed
+    Key:
+      type: object
+      properties:
+        connection:
+          $ref: '#/components/schemas/Connection'
+        key:
+          type: string
+          description: Shown only now.
+      required:
+      - connection
+      - key
     LinkCode:
       type: object
       properties:
@@ -6014,18 +6539,6 @@ components:
     Overview:
       type: object
       properties:
-        is_connected:
-          type: boolean
-        last_synced_at:
-          type: string
-          format: date-time
-          nullable: true
-        profile:
-          allOf:
-          - $ref: '#/components/schemas/Profile'
-          nullable: true
-        commits_today:
-          type: integer
         contributions_today:
           type: integer
         contributions_week:
@@ -6038,6 +6551,19 @@ components:
           type: integer
         streak:
           $ref: '#/components/schemas/Streak'
+        is_connected:
+          type: boolean
+        last_synced_at:
+          type: string
+          format: date-time
+          nullable: true
+        profile:
+          allOf:
+          - $ref: '#/components/schemas/Profile'
+          nullable: true
+          description: Null while several accounts are shown together.
+        commits_today:
+          type: integer
         best_day:
           allOf:
           - $ref: '#/components/schemas/BestDay'
@@ -6058,7 +6584,12 @@ components:
           type: array
           items:
             type: integer
+        accounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccountSummary'
       required:
+      - accounts
       - active_repositories
       - best_day
       - commits_today
@@ -6704,9 +7235,23 @@ components:
         category:
           type: string
           maxLength: 60
+    PatchedChooseTaskListsRequest:
+      type: object
+      properties:
+        ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 100
+          maxItems: 50
     PatchedConnectionRequest:
       type: object
       properties:
+        label:
+          type: string
+          description: Your own name for it, such as "Work".
+          maxLength: 60
         auto_sync:
           type: boolean
         sync_interval_minutes:
@@ -8000,19 +8545,31 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Permission'
-        connection:
-          allOf:
-          - $ref: '#/components/schemas/Connection'
-          nullable: true
+        setup_url:
+          type: string
+          description: Where to get the token, for connect_method token.
+        setup_hint:
+          type: string
+        has_task_lists:
+          type: boolean
+          description: You choose which lists hold tasks.
+        connections:
+          type: array
+          items:
+            $ref: '#/components/schemas/Connection'
           readOnly: true
+          description: Every account, disconnected ones last.
       required:
       - connect_method
-      - connection
+      - connections
       - description
+      - has_task_lists
       - is_configured
       - key
       - name
       - permissions
+      - setup_hint
+      - setup_url
     QazoBalance:
       type: object
       properties:
@@ -8379,10 +8936,6 @@ components:
           type: string
           format: date-time
           nullable: true
-        commits_synced_at:
-          type: string
-          format: date-time
-          nullable: true
       required:
       - full_name
       - html_url
@@ -8557,6 +9110,15 @@ components:
     StartOAuthRequest:
       type: object
       properties:
+        label:
+          type: string
+          default: ''
+          description: Such as "Work".
+          maxLength: 60
+        connection:
+          type: string
+          format: uuid
+          description: Renew this account instead of adding one.
         permissions:
           type: array
           items:
@@ -8564,6 +9126,13 @@ components:
             minLength: 1
             maxLength: 40
           maxItems: 20
+    Started:
+      type: object
+      properties:
+        started:
+          type: integer
+      required:
+      - started
     StateEnum:
       enum:
       - open
@@ -8620,6 +9189,13 @@ components:
       - github
       - habits
       - prayers
+    SyncAllRequest:
+      type: object
+      properties:
+        provider:
+          type: string
+          minLength: 1
+          maxLength: 20
     SyncRun:
       type: object
       properties:
@@ -8628,6 +9204,9 @@ components:
           format: uuid
           readOnly: true
         provider:
+          type: string
+          readOnly: true
+        account_name:
           type: string
           readOnly: true
         trigger:
@@ -8647,6 +9226,7 @@ components:
         error:
           type: string
       required:
+      - account_name
       - created_at
       - id
       - provider
@@ -8710,6 +9290,19 @@ components:
         project_name:
           type: string
           readOnly: true
+        account:
+          type: string
+          format: uuid
+          readOnly: true
+        account_name:
+          type: string
+          readOnly: true
+        provider:
+          type: string
+          readOnly: true
+        external_url:
+          type: string
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -8749,13 +9342,30 @@ components:
           readOnly: true
           nullable: true
       required:
+      - account
+      - account_name
       - completed_at
       - created_at
+      - external_url
       - id
       - project_name
+      - provider
       - recurrence
       - title
       - updated_at
+    TaskList:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        selected:
+          type: boolean
+      required:
+      - id
+      - name
+      - selected
     TaskRequest:
       type: object
       properties:
@@ -8971,6 +9581,21 @@ components:
       description: |-
         * `on_time` - On time
         * `late` - Late
+    TokenRequest:
+      type: object
+      properties:
+        label:
+          type: string
+          default: ''
+          description: Such as "Work".
+          maxLength: 60
+        token:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 2000
+      required:
+      - token
     TrackingEnum:
       enum:
       - boolean
@@ -9102,3 +9727,6 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+    sourceKey:
+      type: http
+      scheme: bearer

@@ -7,15 +7,22 @@ from apps.core.models import OwnedModel
 
 
 class Connection(OwnedModel):
-    """An external account. Provider-specific behaviour lives in providers/, not here."""
+    """An external account. Provider-specific behaviour lives in providers/, not here.
+
+    A provider can be connected any number of times, once per account. Disconnecting keeps the row
+    without its credentials, so the collected history still knows where it came from and connecting
+    the same account again continues it instead of counting everything twice.
+    """
 
     class Status(models.TextChoices):
         CONNECTED = "connected"
         ERROR = "error", "Last sync failed"
         NEEDS_REAUTH = "needs_reauth", "Access was revoked or expired"
+        DISCONNECTED = "disconnected", "Disconnected, history kept"
 
     provider = models.CharField(max_length=20)
     status = models.CharField(max_length=12, choices=Status, default=Status.CONNECTED)
+    label = models.CharField(max_length=60, blank=True, help_text='Your own name for it, such as "Work".')
     account_id = models.CharField(max_length=255)
     account_name = models.CharField(max_length=255, blank=True)
     account_url = models.URLField(blank=True)
@@ -33,11 +40,17 @@ class Connection(OwnedModel):
     last_error = models.TextField(blank=True)
 
     class Meta:
-        ordering = ["provider"]
-        constraints = [models.UniqueConstraint(fields=["user", "provider"], name="uniq_connection_per_provider")]
+        ordering = ["provider", "created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "provider", "account_id"], name="uniq_connection_per_account")
+        ]
 
     def __str__(self):
-        return f"{self.provider}: {self.account_name}"
+        return f"{self.provider}: {self.name}"
+
+    @property
+    def name(self) -> str:
+        return self.label or self.account_name
 
 
 class OAuthState(OwnedModel):
@@ -47,6 +60,10 @@ class OAuthState(OwnedModel):
     state_hash = models.CharField(max_length=64, unique=True)
     code_verifier = EncryptedTextField()
     permissions = ArrayField(models.CharField(max_length=40), default=list)
+    connection = models.ForeignKey(
+        Connection, null=True, on_delete=models.CASCADE, related_name="+", help_text="Set when renewing one account."
+    )
+    label = models.CharField(max_length=60, blank=True)
     expires_at = models.DateTimeField()
 
 

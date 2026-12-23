@@ -1,20 +1,22 @@
 """The contract every integration implements.
 
 To add a provider: subclass Provider (or OAuthProvider), decorate it with @register and import
-the module in providers/__init__.py. The API, scheduler, sync history and web UI are generic.
+the module in providers/__init__.py. The API, scheduler, sync history and web UI are generic, and
+each provider can be connected once per account.
 """
 
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import ClassVar
+from typing import ClassVar, Literal
 
 import httpx
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from ..errors import ReauthRequired
+from ..errors import IntegrationError, ProviderResponseError, RateLimited, ReauthRequired
 from ..models import Connection
 
 TIMEOUT = httpx.Timeout(30, connect=10)
@@ -46,6 +48,12 @@ class Tokens:
 
 
 @dataclass(frozen=True)
+class TaskList:
+    id: str
+    name: str
+
+
+@dataclass(frozen=True)
 class SyncStep:
     """An independent part of a sync. One failing step does not discard the others."""
 
@@ -57,9 +65,13 @@ class Provider:
     key: ClassVar[str]
     name: ClassVar[str]
     description: ClassVar[str]
-    connect_method: ClassVar[str]
+    # oauth: approve at the provider. credentials: mail server and password. token: paste one from the
+    # provider. generated: we create a key and the other side sends data with it.
+    connect_method: ClassVar[Literal["oauth", "credentials", "token", "generated"]]
     permissions: ClassVar[tuple[Permission, ...]] = ()
-    activity_sources: ClassVar[tuple[str, ...]] = ()
+    setup_url: ClassVar[str] = ""
+    setup_hint: ClassVar[str] = ""
+    has_task_lists: ClassVar[bool] = False
 
     @property
     def is_configured(self) -> bool:
@@ -75,8 +87,12 @@ class Provider:
     def revoke(self, connection: Connection) -> None:
         """Withdraw access at the provider, where it offers that."""
 
-    def delete_data(self, user) -> None:
-        """Remove provider tables beyond the shared activity timeline."""
+    def delete_data(self, connection: Connection) -> None:
+        """Remove what the account brought in, beyond the shared timeline and tasks."""
+
+    def task_lists(self, connection: Connection) -> list[TaskList]:
+        """Lists the person can choose to import tasks from, where that is a choice."""
+        return []
 
     def granted_permissions(self, connection: Connection) -> list[str]:
         granted = set(connection.scopes)
@@ -108,7 +124,8 @@ class OAuthProvider(Provider):
         chosen = [p for p in self.permissions if p.required or p.key in permissions]
         return sorted({scope for permission in chosen for scope in permission.scopes})
 
-    def authorize_url(self, state: str, challenge: str, permissions: list[str]) -> str:
+    def authorize_url(self, state: str, challenge: str, permissions: list[str], account: str = "") -> str:
+        """``account`` is the login or address to renew. Without it the person picks an account."""
         raise NotImplementedError
 
     def exchange_code(self, code: str, verifier: str) -> Tokens:
@@ -124,7 +141,7 @@ class OAuthProvider(Provider):
             return connection.access_token
         with transaction.atomic():
             locked = Connection.objects.select_for_update().get(pk=connection.pk)
-            if locked.token_expires_at <= fresh_until:
+            if locked.token_expires_at and locked.token_expires_at <= fresh_until:
                 tokens = self.refresh(locked)
                 locked.access_token = tokens.access_token
                 locked.refresh_token = tokens.refresh_token or locked.refresh_token
@@ -132,6 +149,47 @@ class OAuthProvider(Provider):
                 locked.save(update_fields=["access_token", "refresh_token", "token_expires_at", "updated_at"])
         connection.access_token, connection.token_expires_at = locked.access_token, locked.token_expires_at
         return connection.access_token
+
+
+class JsonClient:
+    """A bearer-token JSON API that is polite about rate limits."""
+
+    def __init__(self, name: str, base_url: str, token: str, **headers):
+        self.name = name
+        self.http = httpx.Client(
+            base_url=base_url,
+            timeout=TIMEOUT,
+            headers={"Authorization": f"Bearer {token}", "User-Agent": USER_AGENT, **headers},
+        )
+
+    def request(self, method: str, path: str, **kwargs) -> dict:
+        for attempt in range(4):
+            try:
+                response = self.http.request(method, path, **kwargs)
+            except httpx.HTTPError as exc:
+                raise IntegrationError(f"{self.name} could not be reached: {type(exc).__name__}.") from exc
+            if response.status_code != 429 and response.status_code < 500:
+                break
+            wait = response.headers.get("Retry-After", "")
+            time.sleep(min(int(wait), 30) if wait.isdigit() else 2**attempt)
+        if response.status_code == 401:
+            raise ReauthRequired(f"{self.name} no longer accepts this token. Please connect again with a new one.")
+        if response.status_code == 429:
+            raise RateLimited(f"{self.name}'s rate limit was reached.", timezone.now() + timedelta(minutes=15))
+        if response.is_error:
+            raise ProviderResponseError(self.name, response.status_code, _message(response))
+        try:
+            return response.json()
+        except ValueError as exc:
+            raise IntegrationError(f"{self.name} sent an answer that is not JSON.") from exc
+
+
+def _message(response: httpx.Response) -> str:
+    try:
+        body = response.json()
+    except ValueError:
+        return response.reason_phrase
+    return str(body.get("message") or body.get("error") or response.reason_phrase) if isinstance(body, dict) else ""
 
 
 _registry: dict[str, Provider] = {}

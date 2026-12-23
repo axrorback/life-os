@@ -2,7 +2,6 @@ from urllib.parse import urlencode
 
 import httpx
 
-from apps.activity.models import Activity
 from apps.github import sync
 from apps.github.client import GitHubClient
 
@@ -17,7 +16,6 @@ class GitHubProvider(OAuthProvider):
     description = "Repositories, commits, pull requests, issues, stars and the contribution calendar."
     client_id_setting = "GITHUB_CLIENT_ID"
     client_secret_setting = "GITHUB_CLIENT_SECRET"  # noqa: S105 - setting name
-    activity_sources = (Activity.Source.GITHUB,)
     permissions = (
         Permission(
             "profile",
@@ -35,7 +33,7 @@ class GitHubProvider(OAuthProvider):
         ),
     )
 
-    def authorize_url(self, state, challenge, permissions):
+    def authorize_url(self, state, challenge, permissions, account=""):
         return "https://github.com/login/oauth/authorize?" + urlencode(
             {
                 "client_id": self.client_id,
@@ -44,6 +42,8 @@ class GitHubProvider(OAuthProvider):
                 "state": state,
                 "code_challenge": challenge,
                 "code_challenge_method": "S256",
+                # Otherwise GitHub silently reuses the account that is signed in.
+                **({"login": account} if account else {"prompt": "select_account"}),
             }
         )
 
@@ -84,13 +84,13 @@ class GitHubProvider(OAuthProvider):
     def steps(self, connection):
         client = self.client(connection)
         return [
-            SyncStep("profile", lambda c: sync.sync_profile(c.user, client)),
-            SyncStep("repositories", lambda c: sync.sync_repositories(c.user, client)),
-            SyncStep("contributions", lambda c: sync.sync_contributions(c.user, client)),
-            SyncStep("commits", lambda c: sync.sync_commits(c.user, client)),
-            SyncStep("pull_requests", lambda c: sync.sync_work_items(c.user, client, "pull_request")),
-            SyncStep("issues", lambda c: sync.sync_work_items(c.user, client, "issue")),
-            SyncStep("stars", lambda c: sync.sync_stars(c.user, client)),
+            SyncStep("profile", lambda c: sync.sync_profile(c, client)),
+            SyncStep("repositories", lambda c: sync.sync_repositories(c, client)),
+            SyncStep("contributions", lambda c: sync.sync_contributions(c, client)),
+            SyncStep("commits", lambda c: sync.sync_commits(c, client)),
+            SyncStep("pull_requests", lambda c: sync.sync_work_items(c, client, "pull_request")),
+            SyncStep("issues", lambda c: sync.sync_work_items(c, client, "issue")),
+            SyncStep("stars", lambda c: sync.sync_stars(c, client)),
         ]
 
     def revoke(self, connection):
@@ -104,5 +104,5 @@ class GitHubProvider(OAuthProvider):
         if response.status_code not in (204, 404, 422):
             raise IntegrationError(f"GitHub answered {response.status_code}.")
 
-    def delete_data(self, user):
-        sync.delete_all(user)
+    def delete_data(self, connection):
+        sync.delete_collected(connection)

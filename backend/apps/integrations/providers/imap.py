@@ -91,7 +91,9 @@ def sync_mail(connection) -> int:
                 folders.append((match["name"].decode(), True))
                 break
         for folder, sent in folders:
-            created += ingest(connection.user, Activity.Source.EMAIL, _messages(client, folder, since, sent))
+            created += ingest(
+                connection.user, Activity.Source.EMAIL, _messages(client, folder, since, sent), connection=connection
+            )
     return created
 
 
@@ -99,9 +101,8 @@ def sync_mail(connection) -> int:
 class ImapProvider(Provider):
     key = "imap"
     name = "Email (IMAP)"
-    description = "Message headers from any mailbox, using an app password."
+    description = "Message headers from any number of mailboxes, using app passwords."
     connect_method = "credentials"
-    activity_sources = (Activity.Source.EMAIL,)
 
     def fetch_account(self, connection):
         with mailbox(connection):

@@ -9,8 +9,7 @@ from django.db.models.functions import TruncDate
 
 from apps.activity.models import Activity
 from apps.core.dates import DateRange, user_today, user_zone, week_start
-from apps.github.models import ContributionDay
-from apps.github.services import contribution_streak
+from apps.github.services import contribution_streak, contributions_by_date
 from apps.habits.models import Goal, Habit
 from apps.habits.services import HabitHistory, daily_totals, streak
 from apps.planning.models import Plan, PlanItem
@@ -109,8 +108,7 @@ def daily_metrics(user, period: DateRange) -> list[dict]:
     for item in planned:
         rows[item["day"]].update(plan_total=item["n"], plan_done=item["done"])
 
-    contributions = ContributionDay.objects.filter(user=user, date__range=(period.start, period.end))
-    for day, count in contributions.values_list("date", "count"):
+    for day, count in contributions_by_date(user, period).items():
         rows[day]["contributions"] = count
     for day, count in daily_completed(user, period).items():
         rows[day]["prayers_completed"] = count
