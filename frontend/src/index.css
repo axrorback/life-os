@@ -1,0 +1,114 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import '@fontsource-variable/onest';
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  color-scheme: light;
+  --background: #f6f7f8;
+  --panel: #ffffff;
+  --foreground: #16181d;
+  --muted: #eceef1;
+  --muted-foreground: #5c636e;
+  --border: #dfe2e6;
+  --input: #c9ced5;
+  --primary: #16181d;
+  --primary-foreground: #ffffff;
+  --accent: #1b64be;
+  --accent-soft: #e7f0fb;
+  --destructive: #c22f30;
+  --good: #0a7a1b;
+  --warning: #8f5f00;
+  --chart: #257de0;
+  --chart-2: #f47230;
+  --chart-3: #00b894;
+  --chart-grid: #e6e8eb;
+  --heat-0: #e8eaed;
+  --heat-1: #b6d5f8;
+  --heat-2: #6aabf1;
+  --heat-3: #2370cd;
+  --heat-4: #0e3d7e;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #101216;
+  --panel: #181b20;
+  --foreground: #eceef1;
+  --muted: #23272e;
+  --muted-foreground: #9aa2ad;
+  --border: #2a2f37;
+  --input: #3c434e;
+  --primary: #eceef1;
+  --primary-foreground: #16181d;
+  --accent: #6aabf1;
+  --accent-soft: #1b2a3d;
+  --destructive: #ef6b6b;
+  --good: #3fc255;
+  --warning: #e5a92f;
+  --chart: #338ced;
+  --chart-2: #e76624;
+  --chart-3: #00a888;
+  --chart-grid: #2a2f37;
+  --heat-0: #23272e;
+  --heat-1: #0e3d7e;
+  --heat-2: #1b64be;
+  --heat-3: #519ced;
+  --heat-4: #b6d5f8;
+}
+
+@theme inline {
+  --font-sans: 'Onest Variable', system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-panel: var(--panel);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-destructive: var(--destructive);
+  --color-good: var(--good);
+  --color-warning: var(--warning);
+  --color-chart: var(--chart);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  button:not(:disabled),
+  [role='button'] {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

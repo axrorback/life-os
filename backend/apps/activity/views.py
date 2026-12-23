@@ -10,13 +10,26 @@ from apps.projects.models import Project
 
 from .models import Activity
 
+MAX_SECONDS = 7 * 24 * 3600
+
+
+class SecondsField(serializers.IntegerField):
+    """A stored duration, exchanged as whole seconds."""
+
+    def to_internal_value(self, data):
+        seconds = super().to_internal_value(data)
+        if not 1 <= seconds <= MAX_SECONDS:
+            raise ValidationError("A duration is between one second and seven days.")
+        return timedelta(seconds=seconds)
+
+    def to_representation(self, value):
+        return int(value.total_seconds())
+
 
 class ActivitySerializer(serializers.ModelSerializer):
     project = OwnedRelatedField(queryset=Project.objects.all(), allow_null=True, required=False)
     project_name = serializers.CharField(source="project.name", read_only=True, default=None)
-    duration_seconds = serializers.IntegerField(
-        min_value=1, max_value=7 * 24 * 3600, allow_null=True, required=False, write_only=True
-    )
+    duration_seconds = SecondsField(source="duration", allow_null=True, required=False)
     tags = serializers.ListField(child=serializers.CharField(max_length=40), required=False, max_length=20)
 
     class Meta:
@@ -24,15 +37,7 @@ class ActivitySerializer(serializers.ModelSerializer):
         exclude = ["user", "external_id", "duration"]
         read_only_fields = ["source", "is_automatic", "metadata"]
 
-    def to_representation(self, instance):
-        data = super().to_representation(instance)
-        data["duration_seconds"] = int(instance.duration.total_seconds()) if instance.duration else None
-        return data
-
     def validate(self, attrs):
-        if "duration_seconds" in attrs:
-            seconds = attrs.pop("duration_seconds")
-            attrs["duration"] = None if seconds is None else timedelta(seconds=seconds)
         if self.instance and self.instance.is_automatic:
             blocked = set(attrs) - {"project", "category", "tags"}
             if blocked:
