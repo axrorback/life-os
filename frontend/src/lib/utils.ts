@@ -6,6 +6,7 @@ export const cn = (...inputs: ClassValue[]) => twMerge(clsx(inputs))
 export const fileSize = (bytes: number) => {
   if (bytes < 1024) return `${bytes} B`
   const mb = bytes / 1024 / 1024
+  if (mb >= 1024) return `${(mb / 1024).toFixed(1)} GB`
   return mb < 1 ? `${Math.round(bytes / 1024)} KB` : `${mb.toFixed(1)} MB`
 }
 

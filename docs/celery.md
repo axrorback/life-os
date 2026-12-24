@@ -14,8 +14,9 @@ Redis database 0 is the queue, 1 the Django cache, 2 the bot's conversations. Re
 | `reports.generate_scheduled` | Every hour, :30 | Creates automatic reports that are due |
 | `reports.recover_stuck` | Every 10 minutes | Queues reports whose worker died |
 | `backups.run` | 12:00 | Database backup |
+| `files.recover_stuck` | Every 10 minutes | Queues files whose worker died |
 | `system.housekeeping` | 03:40 | Deletes old job logs and expired tokens |
-| `integrations.run_sync`, `integrations.process_import`, `reports.generate`, `notifications.deliver` | On demand | |
+| `integrations.run_sync`, `integrations.process_import`, `reports.generate`, `notifications.deliver`, `files.fetch`, `files.announce` | On demand | |
 
 The schedule is in `backend/config/celery.py`. `DEFAULT_TIMEZONE` sets its timezone.
 

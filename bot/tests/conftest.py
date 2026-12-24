@@ -9,7 +9,7 @@ from aiogram import Bot
 from aiogram.client.default import DefaultBotProperties
 from aiogram.client.session.base import BaseSession
 from aiogram.fsm.storage.memory import MemoryStorage
-from aiogram.methods import AnswerCallbackQuery, EditMessageText, SendDocument, SendMessage
+from aiogram.methods import AnswerCallbackQuery, EditMessageText, SendDocument, SendMessage, SendPhoto
 from aiogram.types import CallbackQuery, Chat, InlineKeyboardMarkup, Message, Update, User
 
 from app.config import Config
@@ -23,7 +23,7 @@ class RecordingSession(BaseSession):
 
     async def make_request(self, bot, method, timeout=None):
         self.calls.append(method)
-        if isinstance(method, (SendMessage, EditMessageText, SendDocument)):
+        if isinstance(method, (SendMessage, EditMessageText, SendDocument, SendPhoto)):
             markup = method.reply_markup if isinstance(method.reply_markup, InlineKeyboardMarkup) else None
             return Message(
                 message_id=1,
@@ -68,22 +68,29 @@ class Conversation:
         self.session.calls.clear()
         await self.dispatcher.feed_update(self.bot, Update(update_id=next(self.ids), **update))
 
-    def _message(self, text: str, chat_type: str = "private") -> Message:
+    def _message(self, text: str | None, chat_type: str = "private", **fields) -> Message:
         return Message(
             message_id=next(self.ids),
             date=datetime.now(UTC),
             chat=Chat(id=777, type=chat_type),
             from_user=self.user,
             text=text,
+            **fields,
         )
 
     async def say(self, text: str, chat_type: str = "private") -> str:
         await self._feed(message=self._message(text, chat_type))
         return self.text
 
-    async def tap(self, data: str) -> str:
+    async def share(self, **fields) -> str:
+        """Send something other than text, such as photo=[...]."""
+        await self._feed(message=self._message(None, **fields))
+        return self.text
+
+    async def tap(self, data: str, **fields) -> str:
+        """Press a button. ``fields`` describe the message it is on."""
         query = CallbackQuery(
-            id="1", from_user=self.user, chat_instance="1", data=data, message=self._message("previous")
+            id="1", from_user=self.user, chat_instance="1", data=data, message=self._message("previous", **fields)
         )
         await self._feed(callback_query=query)
         return self.text

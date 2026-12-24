@@ -1,0 +1,53 @@
+# Optional: your own Telegram Bot API server, so that /save also takes files over 20 MB.
+# Setup, in this order: docs/telegram-flows.md, "Files over 20 MB".
+x-telegram-api-url: &telegram-api-url
+  TELEGRAM_API_URL: http://telegram-api:8081
+
+services:
+  telegram-api:
+    image: aiogram/telegram-bot-api:latest
+    restart: unless-stopped
+    environment:
+      TELEGRAM_API_ID: ${TELEGRAM_API_ID:?Create it at https://my.telegram.org}
+      TELEGRAM_API_HASH: ${TELEGRAM_API_HASH:?Create it at https://my.telegram.org}
+    # Runs as the user id of the backend image, so that the worker may take over finished files.
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        id app >/dev/null 2>&1 || { addgroup -g 10001 app; adduser -S -D -H -u 10001 -G app app; }
+        mkdir -p /tmp/telegram-bot-api
+        chown -R app:app /var/lib/telegram-bot-api /tmp/telegram-bot-api
+        exec telegram-bot-api --local --http-port=8081 --dir=/var/lib/telegram-bot-api \
+          --temp-dir=/tmp/telegram-bot-api --username=app --groupname=app
+    volumes:
+      - telegram-api:/var/lib/telegram-bot-api
+    networks: [internal]
+    healthcheck:
+      # It answers 404 to an address without a token, which is enough.
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8081"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "5" }
+
+  django-api:
+    environment:
+      <<: *telegram-api-url
+  celery-worker:
+    environment:
+      <<: *telegram-api-url
+    volumes:
+      # The server reports where a file is on its own disk, so the path must be the same here.
+      - telegram-api:/var/lib/telegram-bot-api
+  telegram-bot:
+    environment:
+      <<: *telegram-api-url
+    depends_on:
+      telegram-api: { condition: service_healthy }
+
+volumes:
+  telegram-api:

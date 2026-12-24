@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import {
-  Activity, Bell, CalendarDays, FileText, FolderKanban, GitBranch, LayoutDashboard, ListTodo, LogOut, Menu, MoonStar, Plug, Repeat, Settings, X,
+  Activity, Bell, CalendarDays, FileText, FolderKanban, Folders, GitBranch, LayoutDashboard, ListTodo, LogOut, Menu, MoonStar, Plug, Repeat, Settings, X,
 } from 'lucide-react'
 import { Dialog, Popover } from 'radix-ui'
 import { type ReactNode, useEffect, useState } from 'react'
@@ -31,6 +31,7 @@ const GROUPS = [
       { to: '/github', label: 'GitHub', icon: GitBranch },
       { to: '/activity', label: 'Activity', icon: Activity },
       { to: '/reports', label: 'Reports', icon: FileText },
+      { to: '/files', label: 'Files', icon: Folders },
     ],
   },
   {

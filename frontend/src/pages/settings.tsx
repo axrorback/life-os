@@ -185,7 +185,7 @@ function Backups() {
       {config.data?.offsite_enabled === false && (
         <Panel title="Backups are only on this server"><p className="max-w-prose text-sm">If the server is lost, these backups are lost with it. Set up the BACKUP_S3 values in the server’s .env file, or download a copy regularly. Restoring is described in docs/backups.md.</p></Panel>
       )}
-      <Panel title="Database backups" note="Every day at 12:00, Tashkent time" actions={<Button size="sm" loading={run.isPending} onClick={() => run.mutate()}>Back up now</Button>}>
+      <Panel title="Database backups" note="Every day at 12:00, Tashkent time. Saved files are not included." actions={<Button size="sm" loading={run.isPending} onClick={() => run.mutate()}>Back up now</Button>}>
         <Loaded query={backups}>
           {(data) => data.count === 0 ? <Empty title="No backups yet">The first one is made at 12:00, or now if you start it.</Empty> : (
             <>

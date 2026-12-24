@@ -18,6 +18,8 @@ COMMANDS = {
     "projects": "Projects",
     "activity": "Activity timeline",
     "reports": "PDF reports",
+    "save": "Save photos, videos and files",
+    "files": "Saved files",
     "settings": "Settings and uptime",
     "cancel": "Stop the current step",
 }
@@ -29,7 +31,7 @@ def menu_keyboard(config: Config):
         [button("🔁 Habits", "habits:show"), button("🕌 Prayers", "prayers:show")],
         [button("📁 Projects", "projects:show"), button("🐙 GitHub", "github:show")],
         [button("🕒 Activity", "activity:show"), button("📄 Reports", "reports:show")],
-        [button("⚙️ Settings", "settings:show")],
+        [button("🗂 Files", "files:all"), button("⚙️ Settings", "settings:show")],
     ]
     if config.web_app_url:
         rows.append([InlineKeyboardButton(text="🌐 Open web app", web_app=WebAppInfo(url=config.web_app_url))])

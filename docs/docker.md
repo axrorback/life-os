@@ -41,7 +41,7 @@ Do not change these to `0.0.0.0`: Docker writes its own firewall rules, which go
 |---|---|
 | `postgres-data` | The database |
 | `redis-data` | Queue and bot conversations |
-| `uploads` | Takeout files while they are imported |
+| `uploads` | Saved files, and Takeout files while they are imported |
 | `reports` | PDF reports |
 | `backups` | Database dumps |
 

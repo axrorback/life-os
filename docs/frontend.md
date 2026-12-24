@@ -11,6 +11,7 @@
 | `/github` | Numbers, contribution calendar, commits, pull requests, issues, stars |
 | `/activity` | Timeline with filters |
 | `/reports` | PDF reports and schedule |
+| `/files` | File manager: folders, search, preview, upload, move, delete |
 | `/integrations`, `/integrations/callback/:provider` | Accounts, permissions, imports, sync history |
 | `/settings/:tab` | `profile`, `notifications`, `prayers`, `system` (running time), `backups`, `log` |
 
