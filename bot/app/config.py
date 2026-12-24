@@ -25,6 +25,7 @@ class Config:
     version: str
     instance_id: str
     started_at: datetime
+    telegram_api_url: str = ""
 
     @property
     def web_app_url(self) -> str | None:
@@ -52,6 +53,7 @@ def load() -> Config:
         version=os.environ.get("APP_VERSION", "dev"),
         instance_id=uuid.uuid4().hex,
         started_at=datetime.now(UTC),
+        telegram_api_url=os.environ.get("TELEGRAM_API_URL", "").strip().rstrip("/"),
     )
     if mode == "webhook" and not config.web_app_url:
         raise SystemExit("Webhook mode needs PUBLIC_URL to be an https:// address.")

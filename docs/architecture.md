@@ -22,6 +22,7 @@ flowchart LR
   end
   worker --> ext[GitHub, Google, IMAP, WakaTime, Notion]
   worker -->|notifications| tg
+  tg -->|files shared with /save| worker
   worker -.->|optional copy| s3[(S3 storage)]
 ```
 
@@ -71,6 +72,9 @@ erDiagram
   PlanSection |o--o{ PlanItem : groups
   Task |o--o{ PlanItem : "planned as"
   User ||--o{ PlanTemplate : saves
+  User ||--o{ Folder : has
+  User ||--o{ File : stores
+  Folder |o--o{ File : groups
   User ||--o{ DailySnapshot : "one per day"
   User ||--o{ Report : requests
   User ||--o| ReportSchedule : configures
@@ -99,6 +103,7 @@ erDiagram
 | `reports` | PDF reports and their schedule | `/api/v1/reports/` |
 | `notifications` | Preferences, delivery, retries | `/api/v1/notifications/` |
 | `backups` | Database backups | `/api/v1/backups/` |
+| `files` | File manager, files saved with the bot | `/api/v1/files/` |
 | `audit` | Log of important actions | `/api/v1/audit/` |
 | `system` | Uptime, service heartbeats, background job log | `/api/v1/system/` |
 
@@ -135,6 +140,10 @@ Inside an app, `models.py` holds data and constraints, `services.py` holds rules
 **Productivity is a plain average** of the completion rates that exist for a day: due tasks, habits and planned items. Prayers and GitHub are left out on purpose. Without data the value is empty, not 0%.
 
 **Daily summaries are frozen copies.** Trends are always calculated from the original rows, so late corrections show up. The summary keeps what the day looked like when it closed.
+
+**Files are never public.** They are on a volume that no web server serves. A page gets signed links that expire within two hours, because `<img>` and `<video>` cannot send a token. Only pictures, video, audio and PDF open in the browser; HTML and SVG are always downloads, because they could run scripts as the dashboard.
+
+**A worker fetches files from Telegram, not the bot.** The bot passes on the file id. A long video therefore does not depend on one process staying up, a failure is visible and can be repeated, and the worker edits the bot's message with the result.
 
 **Reports and syncs never run inside a request.** A Celery worker makes them, and state is in PostgreSQL, so a lost queue message is found and repeated.
 

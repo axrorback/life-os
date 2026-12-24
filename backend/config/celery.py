@@ -20,6 +20,7 @@ app.conf.beat_schedule = {
     "daily-snapshots": {"task": "analytics.snapshot_days", "schedule": crontab(minute=15)},
     "scheduled-reports": {"task": "reports.generate_scheduled", "schedule": crontab(minute=30)},
     "recover-stuck-reports": {"task": "reports.recover_stuck", "schedule": 600.0},
+    "recover-stuck-files": {"task": "files.recover_stuck", "schedule": 600.0},
     "database-backup": {"task": "backups.run", "schedule": crontab(minute=0, hour=12)},
     "housekeeping": {"task": "system.housekeeping", "schedule": crontab(minute=40, hour=3)},
 }

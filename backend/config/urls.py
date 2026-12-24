@@ -18,6 +18,7 @@ DOMAINS = [
     "reports",
     "notifications",
     "backups",
+    "files",
     "audit",
     "system",
 ]

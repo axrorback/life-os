@@ -60,6 +60,12 @@ Base address: `/api/v1/`. Interactive documentation: `/api/docs/` (Swagger) and 
 | `integrations/sync-runs/`, `integrations/imports/` | GET, POST imports | |
 | `notifications/preferences/` | GET, PATCH | |
 | `notifications/messages/`, `messages/unread/`, `messages/mark-read/`, `test/` | GET, POST | |
+| `files/` | CRUD | POST is a multipart upload. Filters: kind, status, source, folder, folder__isnull |
+| `files/folders/` | CRUD | Deleting a folder keeps its files |
+| `files/{id}/download/`, `files/{id}/retry/` | GET, POST | |
+| `files/bulk-move/`, `files/bulk-delete/`, `files/summary/` | POST, POST, GET | |
+| `files/telegram/` | POST | Save a file by its Telegram id; a worker fetches it |
+| `files/content/{token}/` | GET | The file behind a signed link. No sign-in, supports `Range` |
 | `backups/`, `backups/run/`, `backups/{id}/download/`, `backups/configuration/` | GET, POST | Owner only, not for the bot |
 | `audit/logs/` | GET | |
 | `system/status/` | GET | Running time of every service |

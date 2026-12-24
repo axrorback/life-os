@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     "apps.reports",
     "apps.notifications",
     "apps.backups",
+    "apps.files",
 ]
 
 MIDDLEWARE = [
@@ -122,6 +123,8 @@ STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 DATA_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
 IMPORT_MAX_UPLOAD_BYTES = env_int("IMPORT_MAX_UPLOAD_MB", 200) * 1024 * 1024
+FILES_MAX_BYTES = env_int("FILES_MAX_MB", 500) * 1024 * 1024
+FILES_KEEP_FREE_BYTES = env_int("FILES_KEEP_FREE_MB", 1024) * 1024 * 1024
 
 # --- API -------------------------------------------------------------------------------
 REST_FRAMEWORK = {
@@ -177,6 +180,10 @@ SPECTACULAR_SETTINGS = {
         "BackupStatusEnum": "apps.backups.models.Backup.Status",
         "ConnectionStatusEnum": "apps.integrations.models.Connection.Status",
         "ActivityTypeEnum": "apps.activity.models.Activity.Type",
+        "FileKindEnum": "apps.files.models.File.Kind",
+        "FileStatusEnum": "apps.files.models.File.Status",
+        "FileSourceEnum": "apps.files.models.File.Source",
+        "TelegramTypeEnum": "apps.files.models.File.TelegramType",
         "ReportTypeEnum": "apps.reports.models.Report.Type",
     },
 }
@@ -206,6 +213,8 @@ GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID")
 GOOGLE_CLIENT_SECRET = env("GOOGLE_CLIENT_SECRET")
 TELEGRAM_BOT_TOKEN = env("TELEGRAM_BOT_TOKEN")
 TELEGRAM_BOT_USERNAME = env("TELEGRAM_BOT_USERNAME").lstrip("@")
+# Empty for Telegram's own server. Set by docker-compose.telegram-api.yml.
+TELEGRAM_API_URL = env("TELEGRAM_API_URL").rstrip("/")
 BOT_SERVICE_TOKEN = env("BOT_SERVICE_TOKEN")
 
 # --- Backups ----------------------------------------------------------------------------

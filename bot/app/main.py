@@ -4,6 +4,8 @@ import logging
 
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
+from aiogram.client.session.aiohttp import AiohttpSession
+from aiogram.client.telegram import TelegramAPIServer
 from aiogram.exceptions import TelegramNetworkError, TelegramRetryAfter, TelegramServerError
 from aiogram.fsm.storage.base import BaseStorage
 from aiogram.fsm.storage.redis import RedisStorage
@@ -66,10 +68,18 @@ async def register(bot: Bot, config: Config, updates: list[str]) -> None:
             await asyncio.sleep(exc.retry_after)
 
 
+def create_bot(config: Config) -> Bot:
+    """Talks to Telegram's server, or to a Bot API server of your own when one is configured."""
+    session = None
+    if config.telegram_api_url:
+        session = AiohttpSession(api=TelegramAPIServer.from_base(config.telegram_api_url, is_local=True))
+    return Bot(config.token, session=session, default=DefaultBotProperties(parse_mode="HTML"))
+
+
 async def run(config: Config) -> None:
     http = create_http(config.api_url, config.service_token)
     storage = RedisStorage.from_url(f"{config.redis_url}/2", state_ttl=CONVERSATION_TTL, data_ttl=CONVERSATION_TTL)
-    bot = Bot(config.token, default=DefaultBotProperties(parse_mode="HTML"))
+    bot = create_bot(config)
     dispatcher = create_dispatcher(config, http, storage)
     heartbeat = asyncio.create_task(beat_forever(ServiceApi(http), config))
     server = await serve(bot, dispatcher, config)

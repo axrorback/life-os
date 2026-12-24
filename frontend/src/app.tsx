@@ -20,6 +20,7 @@ const Habits = page(() => import('./pages/habits'), 'HabitsPage')
 const Prayers = page(() => import('./pages/prayers'), 'PrayersPage')
 const Planning = page(() => import('./pages/planning'), 'PlanningPage')
 const Reports = page(() => import('./pages/reports'), 'ReportsPage')
+const Files = page(() => import('./pages/files'), 'FilesPage')
 const Integrations = page(() => import('./pages/integrations'), 'IntegrationsPage')
 const OAuthCallback = page(() => import('./pages/oauth-callback'), 'OAuthCallbackPage')
 const Settings = page(() => import('./pages/settings'), 'SettingsPage')
@@ -43,6 +44,7 @@ function SignedIn() {
             <Route path="github" element={<GitHub />} />
             <Route path="activity" element={<Activity />} />
             <Route path="reports" element={<Reports />} />
+            <Route path="files" element={<Files />} />
             <Route path="integrations" element={<Integrations />} />
             <Route path="integrations/callback/:provider" element={<OAuthCallback />} />
             <Route path="settings/:tab?" element={<Settings />} />

@@ -6,7 +6,7 @@ Every day at **12:00 Asia/Tashkent** a worker runs `pg_dump`, checks that the ar
 - Retention: `BACKUP_RETENTION_DAYS` (14). The newest `BACKUP_MIN_KEEP` (3) are never deleted.
 - The database password reaches `pg_dump` through its environment only. It is in no script and no command line.
 
-**What a backup does not contain:** PDF reports (create them again), `.env`, and `FIELD_ENCRYPTION_KEYS`. Store `.env` in a password manager. Without the old encryption key a restored database works, but GitHub, Google and email must be connected again.
+**What a backup does not contain:** files from the file manager (see below), PDF reports (create them again), `.env`, and `FIELD_ENCRYPTION_KEYS`. Store `.env` in a password manager. Without the old encryption key a restored database works, but GitHub, Google and email must be connected again.
 
 ## A copy off the server
 
@@ -23,6 +23,16 @@ BACKUP_S3_SECRET_ACCESS_KEY=…
 Then run `make up` and "Back up now". Use a key that may only read and write this bucket. Old copies there are deleted by the bucket's own lifecycle rule, not by MyLife OS, so a broken server cannot delete them by mistake. The dump is not encrypted by MyLife OS: keep the bucket private.
 
 Without storage, download a backup regularly in Settings, or copy them: `docker compose cp django-api:/data/backups ./backups`.
+
+## Saved files
+
+The dump holds the list of your files, not the files. They are in the `uploads` volume. Copy them off the server yourself, for example every week:
+
+```sh
+docker compose exec -T django-api tar -C /data/uploads -cf - files > files-$(date +%F).tar
+# on a new server, after the database is restored
+docker compose exec -T django-api tar -C /data/uploads -xf - < files-2026-03-10.tar
+```
 
 ## Restore
 
