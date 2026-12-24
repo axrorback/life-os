@@ -8,7 +8,7 @@ from apps.notifications.services import notify
 from .importers import ImportFormatError, run_import
 from .models import Connection, ImportBatch, SyncRun
 from .providers import get_provider
-from .services import begin_run, check_health, due_connections, run_sync
+from .services import begin_run, check_health, checkable_connections, due_connections, run_sync
 
 logger = logging.getLogger(__name__)
 
@@ -18,7 +18,7 @@ def _tell_user_to_reconnect(connection: Connection) -> None:
     notify(
         connection.user,
         "integration_problem",
-        f"{name} needs to be reconnected",
+        f"{name} ({connection.name}) needs to be reconnected",
         "The stored access no longer works, so new activity is not being collected. "
         "Open Integrations in the web app to reconnect.",
         dedupe_key=f"reauth:{connection.pk}:{timezone.localdate()}",
@@ -46,7 +46,7 @@ def sync_due():
 
 @shared_task(name="integrations.health_check")
 def health_check():
-    for connection in Connection.objects.exclude(status=Connection.Status.NEEDS_REAUTH).select_related("user"):
+    for connection in checkable_connections():
         if not check_health(connection):
             connection.refresh_from_db()
             if connection.status == Connection.Status.NEEDS_REAUTH:

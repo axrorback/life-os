@@ -2,6 +2,7 @@ import django_filters
 from django.db.models import Q
 from rest_framework import serializers
 
+from apps.audit.services import audit
 from apps.core.api import OwnedModelViewSet, OwnedRelatedField
 from apps.core.dates import user_today
 from apps.projects.models import Project
@@ -13,6 +14,11 @@ from .models import RecurringTask, Task
 class TaskSerializer(serializers.ModelSerializer):
     project = OwnedRelatedField(queryset=Project.objects.all(), allow_null=True, required=False)
     project_name = serializers.CharField(source="project.name", read_only=True, default=None)
+
+    account = serializers.UUIDField(source="link.connection_id", read_only=True, default=None)
+    account_name = serializers.CharField(source="link.connection.name", read_only=True, default=None)
+    provider = serializers.CharField(source="link.connection.provider", read_only=True, default=None)
+    external_url = serializers.CharField(source="link.url", read_only=True, default=None)
 
     class Meta:
         model = Task
@@ -62,6 +68,8 @@ class TaskFilter(django_filters.FilterSet):
     due_after = django_filters.DateFilter(field_name="due_date", lookup_expr="gte")
     due_before = django_filters.DateFilter(field_name="due_date", lookup_expr="lte")
 
+    account = django_filters.UUIDFilter(field_name="link__connection", help_text="Imported from this account.")
+
     class Meta:
         model = Task
         fields = ["project", "priority", "due_date"]
@@ -83,15 +91,15 @@ class TaskFilter(django_filters.FilterSet):
 
 
 class TaskViewSet(OwnedModelViewSet):
-    queryset = Task.objects.select_related("project")
+    queryset = Task.objects.select_related("project", "link__connection")
     serializer_class = TaskSerializer
     filterset_class = TaskFilter
     search_fields = ["title", "description"]
     ordering_fields = ["due_date", "priority", "created_at", "completed_at"]
 
     def perform_destroy(self, instance):
-        services.remove_event(instance.user, services.Activity.Source.TASK, f"task:{instance.pk}")
-        super().perform_destroy(instance)
+        audit(self.request, f"{self.audit_name}.delete", instance)
+        services.delete_task(instance)
 
 
 class RecurringTaskViewSet(OwnedModelViewSet):

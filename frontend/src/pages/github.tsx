@@ -8,16 +8,17 @@ import { Badge, Empty, Loaded, Page, Pager, Panel, Stat, Stats, type Tone } from
 import { Button } from '@/components/ui/button'
 import { Input, Select } from '@/components/ui/form'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { AccountSelect } from '@/features/accounts'
 import { useSync } from '@/features/sync'
 import { addDays, formatDay, formatInstant } from '@/lib/dates'
 import { useUser } from '@/lib/session'
 import { plural } from '@/lib/utils'
 
-function Calendar({ years }: { years: number[] }) {
+function Calendar({ years, account }: { years: number[]; account: string }) {
   const { today } = useUser()
   const [year, setYear] = useState('')
   const range = year ? { start: `${year}-01-01`, end: `${year}-12-31` > today ? today : `${year}-12-31` } : { start: addDays(today, -364), end: today }
-  const days = useQuery({ queryKey: ['github', 'contributions', range], queryFn: () => call(api.GET('/api/v1/github/contributions/', { params: { query: range } })) })
+  const days = useQuery({ queryKey: ['github', 'contributions', range, account], queryFn: () => call(api.GET('/api/v1/github/contributions/', { params: { query: { ...range, ...(account && { account }) } } })) })
   const total = days.data?.reduce((sum, d) => sum + d.count, 0) ?? 0
   return (
     <Panel title="Contribution calendar" note={`${total} contributions ${year ? `in ${year}` : 'in the last year'}`} actions={
@@ -39,12 +40,12 @@ const Row = ({ href, title, meta, badge }: { href: string; title: string; meta: 
 
 const STATE: Record<Schema<'WorkItem'>['state'], Tone> = { open: 'info', merged: 'good', closed: 'neutral' }
 
-function Lists() {
+function Lists({ account }: { account: string }) {
   const { timezone } = useUser()
   const [tab, setTab] = useState('commits')
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
-  const query = { page, ...(search && { search }) }
+  const query = { page, ...(search && { search }), ...(account && { account }) }
   const key = ['github', tab, query]
   const keep = <T,>(previous: T) => previous
   const commits = useQuery({ queryKey: key, enabled: tab === 'commits', placeholderData: keep, queryFn: () => call(api.GET('/api/v1/github/commits/', { params: { query } })) })
@@ -74,15 +75,41 @@ function Lists() {
   )
 }
 
+function Accounts({ accounts, onOpen }: { accounts: Schema<'Overview'>['accounts']; onOpen: (id: string) => void }) {
+  const columns = [['Today', 'contributions_today'], ['This week', 'contributions_week'], ['This year', 'contributions_year'], ['In total', 'contributions_total']] as const
+  return (
+    <Panel title="By account" note="The numbers above cover all of them. A contribution from any account keeps the streak.">
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm tabular-nums">
+          <thead><tr className="border-b text-left text-muted-foreground"><th className="py-2 pr-4 font-medium">Account</th>{columns.map(([label]) => <th key={label} className="py-2 pr-4 text-right font-medium whitespace-nowrap">{label}</th>)}<th className="py-2 text-right font-medium whitespace-nowrap">Streak</th></tr></thead>
+          <tbody className="divide-y">
+            {accounts.map((a) => (
+              <tr key={a.id}>
+                <th scope="row" className="py-2 pr-4 text-left font-medium"><button type="button" className="text-left hover:underline" onClick={() => onOpen(a.id)}>{a.name}</button>{a.status === 'disconnected' && <span className="block font-normal text-muted-foreground">Disconnected</span>}</th>
+                {columns.map(([label, key]) => <td key={key} className="py-2 pr-4 text-right" aria-label={label}>{a[key]}</td>)}
+                <td className="py-2 text-right whitespace-nowrap">{plural(a.streak.current, 'days')}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Panel>
+  )
+}
+
 export function GitHubPage() {
   const { timezone } = useUser()
-  const overview = useQuery({ queryKey: ['github', 'overview'], queryFn: () => call(api.GET('/api/v1/github/overview/')) })
-  const { connection, sync, syncing } = useSync('github')
+  const [account, setAccount] = useState('')
+  const overview = useQuery({ queryKey: ['github', 'overview', account], placeholderData: (p) => p, queryFn: () => call(api.GET('/api/v1/github/overview/', { params: { query: account ? { account } : {} } })) })
+  const { connections, sync, syncing } = useSync('github', account)
   const data = overview.data
   const connect = <Button asChild><Link to="/integrations">Connect GitHub</Link></Button>
   return (
-    <Page title="GitHub" description={data?.profile ? <a href={data.profile.html_url} target="_blank" rel="noreferrer" className="hover:underline">{data.profile.login}</a> : undefined}
-      actions={connection ? <><span className="text-sm text-muted-foreground">Synced {formatInstant(connection.last_synced_at, timezone)}</span><Button variant="outline" loading={syncing} onClick={() => sync.mutate(connection.id)}>{!syncing && <RefreshCw />}Sync now</Button></> : data && connect}>
+    <Page title="GitHub" description={data?.profile ? <a href={data.profile.html_url} target="_blank" rel="noreferrer" className="hover:underline">{data.profile.login}</a> : data && data.accounts.length > 1 ? `${data.accounts.length} accounts together` : undefined}
+      actions={<>
+        <AccountSelect provider="github" atLeast={2} className="w-auto max-w-60" value={account} onChange={(e) => setAccount(e.target.value)} />
+        {connections.length > 0 ? <><span className="text-sm text-muted-foreground">Synced {formatInstant(connections.map((c) => c.last_synced_at).sort()[0] ?? null, timezone)}</span><Button variant="outline" loading={syncing} onClick={() => sync.mutate()}>{!syncing && <RefreshCw />}Sync now</Button></> : data && !account && connect}
+      </>}>
       <Loaded query={overview} skeleton="h-64">
         {(d) => !d.is_connected && !d.years.length ? <Panel><Empty title="GitHub is not connected" action={connect}>Connect your account to see commits, contributions and your streak. All numbers come from GitHub itself.</Empty></Panel> : (
           <>
@@ -98,14 +125,15 @@ export function GitHubPage() {
                 <Stat label="Open issues" value={d.open_issues} />
               </Stats>
             </Panel>
-            <Calendar years={d.years} />
+            {!account && d.accounts.length > 1 && <Accounts accounts={d.accounts} onOpen={setAccount} />}
+            <Calendar years={d.years} account={account} />
             <div className="grid items-start gap-6 lg:grid-cols-2">
               <Panel title="Most active weekdays" note="Contributions in the last 12 months"><RankedBars rows={d.weekdays.map((w) => ({ key: w.weekday, label: w.weekday, value: w.count }))} /></Panel>
               <Panel title="Active repositories" note="Your commits in the last 30 days">
                 {d.active_repositories.length ? <RankedBars rows={d.active_repositories.map((r) => ({ key: r.id, value: r.recent_commits, note: r.language || undefined, label: <a href={r.html_url} target="_blank" rel="noreferrer" className="hover:underline">{r.full_name}</a> }))} /> : <Empty title="No commits in the last 30 days" />}
               </Panel>
             </div>
-            <Lists />
+            <Lists key={account} account={account} />
           </>
         )}
       </Loaded>

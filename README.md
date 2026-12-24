@@ -1,6 +1,6 @@
 # MyLife OS
 
-A self-hosted personal operating system: tasks, projects, planning, habits, prayers, files, GitHub, calendar and email activity in one place, with a web dashboard and a Telegram bot on the same API.
+A self-hosted personal operating system: tasks, projects, planning, habits, prayers, files, GitHub, calendar, email, coding and browser activity in one place, with a web dashboard and a Telegram bot on the same API.
 
 | Part | Technology |
 |---|---|
@@ -41,7 +41,7 @@ make up
 | [api.md](docs/api.md) | Endpoints, authentication, errors. Full schema: [openapi.yml](docs/openapi.yml) |
 | [docker.md](docs/docker.md) | Services, networks, volumes, health checks |
 | [celery.md](docs/celery.md) | Background jobs, schedule, retries |
-| [integrations.md](docs/integrations.md) | GitHub, Google, email and Takeout: setup and real limits |
+| [integrations.md](docs/integrations.md) | Several accounts of GitHub, Google and email, WakaTime, Notion, webhook, browser extension and Takeout: setup and real limits |
 | [frontend.md](docs/frontend.md) | Pages and structure |
 | [telegram-flows.md](docs/telegram-flows.md) | Bot conversations and notifications |
 | [backups.md](docs/backups.md) | Backups, copies off the server, restoring |

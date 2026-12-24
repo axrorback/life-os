@@ -1,4 +1,4 @@
-"""Google Calendar and Gmail through one consent.
+"""Google Calendar, Gmail and Google Tasks through one consent.
 
 Google Search history has no usable API for this deployment: the Data Portability API that covers it
 is offered only to accounts in the EEA, the UK and Switzerland. Search and Chrome history therefore
@@ -14,14 +14,16 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
 
 from apps.activity.models import Activity
-from apps.activity.services import ingest, remove_event
+from apps.activity.services import ingest, withdraw
 from apps.core.dates import day_start
 
+from .. import remote_tasks
 from ..errors import IntegrationError, RateLimited, ReauthRequired
 from .base import TIMEOUT, Account, OAuthProvider, Permission, SyncStep, Tokens, register
 
 CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events.readonly"
 GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.metadata"
+TASKS_SCOPE = "https://www.googleapis.com/auth/tasks.readonly"
 EMAIL_SCOPE = "https://www.googleapis.com/auth/userinfo.email"
 
 CALENDAR_HISTORY = timedelta(days=365)
@@ -74,7 +76,7 @@ def _event_time(user, value: dict) -> datetime | None:
 def sync_calendar(connection, client: GoogleClient) -> int:
     """Events that have started. Edits and cancellations are picked up for 30 days back."""
     now = timezone.now()
-    known = Activity.objects.filter(user=connection.user, source=Activity.Source.CALENDAR).exists()
+    known = Activity.objects.filter(connections=connection, source=Activity.Source.CALENDAR).exists()
     since = now - (CALENDAR_OVERLAP if known else CALENDAR_HISTORY)
     pages = client.pages(
         "https://www.googleapis.com/calendar/v3/calendars/primary/events",
@@ -92,7 +94,7 @@ def sync_calendar(connection, client: GoogleClient) -> int:
         for event in events:
             me = next((a for a in event.get("attendees", []) if a.get("self")), {})
             if event.get("status") == "cancelled" or me.get("responseStatus") == "declined":
-                remove_event(connection.user, Activity.Source.CALENDAR, event["id"])
+                withdraw(connection, Activity.Source.CALENDAR, event["id"])
                 continue
             start = _event_time(connection.user, event["start"])
             end = _event_time(connection.user, event.get("end", {}))
@@ -116,7 +118,7 @@ def sync_calendar(connection, client: GoogleClient) -> int:
                     },
                 }
             )
-        created += ingest(connection.user, Activity.Source.CALENDAR, items, refresh=True)
+        created += ingest(connection.user, Activity.Source.CALENDAR, items, refresh=True, connection=connection)
     return created
 
 
@@ -133,7 +135,7 @@ def sync_gmail(connection, client: GoogleClient) -> int:
         ids = [message["id"] for message in page]
         known = set(
             Activity.objects.filter(
-                user=connection.user, source=Activity.Source.GMAIL, external_id__in=ids
+                connections=connection, source=Activity.Source.GMAIL, external_id__in=ids
             ).values_list("external_id", flat=True)
         )
         items, reached_cutoff = [], False
@@ -160,20 +162,52 @@ def sync_gmail(connection, client: GoogleClient) -> int:
                     "metadata": {"direction": "sent" if sent else "received", "thread_id": message["threadId"]},
                 }
             )
-        created += ingest(connection.user, Activity.Source.GMAIL, items)
+        created += ingest(connection.user, Activity.Source.GMAIL, items, connection=connection)
         if reached_cutoff or (ids and len(known) == len(ids)) or created >= GMAIL_MAX_NEW:
             break
     return created
+
+
+def _remote_task(item: dict) -> remote_tasks.RemoteTask:
+    done = item["status"] == "completed"
+    return remote_tasks.RemoteTask(
+        id=item["id"],
+        title=item["title"],
+        description=item.get("notes", ""),
+        url=item.get("webViewLink", ""),
+        status="done" if done else "todo",
+        # Google keeps the day only, and sends it as midnight UTC.
+        due_date=parse_date(item["due"][:10]) if item.get("due") else None,
+        completed_at=parse_datetime(item["completed"]) if done and item.get("completed") else None,
+        updated_at=parse_datetime(item["updated"]),
+    )
+
+
+def sync_tasks(connection, client: GoogleClient) -> int:
+    """Every open task, and the ones completed since the last sync."""
+    base = "https://tasks.googleapis.com/tasks/v1"
+    since = remote_tasks.completed_since(connection)
+    found = {}
+    for lists in client.pages(f"{base}/users/@me/lists", "items", maxResults=100):
+        for task_list in lists:
+            url = f"{base}/lists/{task_list['id']}/tasks"
+            for query in (
+                {"showCompleted": "false", "showAssigned": "true"},
+                # Tasks completed in Google's own apps count as hidden.
+                {"showHidden": "true", "showAssigned": "true", "completedMin": since.isoformat()},
+            ):
+                for items in client.pages(url, "items", maxResults=100, **query):
+                    found |= {item["id"]: _remote_task(item) for item in items if item.get("title", "").strip()}
+    return remote_tasks.apply(connection, found.values())
 
 
 @register
 class GoogleProvider(OAuthProvider):
     key = "google"
     name = "Google"
-    description = "Google Calendar events and Gmail message headers."
+    description = "Google Calendar events, Gmail message headers and Google Tasks."
     client_id_setting = "GOOGLE_CLIENT_ID"
     client_secret_setting = "GOOGLE_CLIENT_SECRET"  # noqa: S105 - setting name
-    activity_sources = (Activity.Source.CALENDAR, Activity.Source.GMAIL)
     permissions = (
         Permission(
             "account", "Account email", "Shows which account is connected.", ("openid", EMAIL_SCOPE), required=True
@@ -182,9 +216,10 @@ class GoogleProvider(OAuthProvider):
         Permission(
             "gmail", "Gmail metadata", "Sender, recipient, subject and time. Never message text.", (GMAIL_SCOPE,)
         ),
+        Permission("tasks", "Google Tasks", "Adds your tasks to Tasks and to your plan.", (TASKS_SCOPE,)),
     )
 
-    def authorize_url(self, state, challenge, permissions):
+    def authorize_url(self, state, challenge, permissions, account=""):
         return "https://accounts.google.com/o/oauth2/v2/auth?" + urlencode(
             {
                 "client_id": self.client_id,
@@ -195,7 +230,7 @@ class GoogleProvider(OAuthProvider):
                 "code_challenge": challenge,
                 "code_challenge_method": "S256",
                 "access_type": "offline",
-                "prompt": "consent",
+                **({"prompt": "consent", "login_hint": account} if account else {"prompt": "select_account consent"}),
             }
         )
 
@@ -246,6 +281,7 @@ class GoogleProvider(OAuthProvider):
         steps = {
             "calendar": SyncStep("calendar", lambda c: sync_calendar(c, client)),
             "gmail": SyncStep("gmail", lambda c: sync_gmail(c, client)),
+            "tasks": SyncStep("tasks", lambda c: sync_tasks(c, client)),
         }
         return [step for key, step in steps.items() if key in granted]
 

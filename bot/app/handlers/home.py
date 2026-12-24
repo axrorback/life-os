@@ -20,6 +20,7 @@ COMMANDS = {
     "reports": "PDF reports",
     "save": "Save photos, videos and files",
     "files": "Saved files",
+    "accounts": "Connected accounts",
     "settings": "Settings and uptime",
     "cancel": "Stop the current step",
 }

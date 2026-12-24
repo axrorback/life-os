@@ -120,3 +120,69 @@ async def test_start_waits_for_telegram(monkeypatch):
     await main.register(bot, SimpleNamespace(mode="polling"), [])
     assert [call.args[0] for call in sleep.await_args_list] == [5, 10]
     bot.delete_webhook.assert_awaited_once()
+
+
+PERIODS = ("today", "week", "month", "year", "total")
+
+
+def github_account(name, today, streak):
+    return {"id": f"id-{name}", "name": name, "contributions_today": today, "streak": {"current": streak, "longest": 9}}
+
+
+async def test_github_with_several_accounts(talk):
+    accounts, sent = [github_account("Personal", 1, 3), github_account("Work <x>", 4, 2)], []
+
+    def handler(request):
+        if request.method == "POST":
+            sent.append((request.url.path, request.read()))
+            return httpx.Response(202, json={"started": 2})
+        if request.url.path.endswith("/me/"):
+            return httpx.Response(200, json=ME)
+        shown = [a for a in accounts if a["id"] == request.url.params.get("account", a["id"])]
+        numbers = dict.fromkeys(["commits_today", *(f"contributions_{p}" for p in PERIODS)], 5)
+        rest = {"profile": None, "active_repositories": [], "last_synced_at": None, "is_connected": True}
+        return httpx.Response(200, json={**numbers, **rest, "accounts": shown, "streak": {"current": 7, "longest": 9}})
+
+    chat = talk(handler)
+    together = await chat.say("/github")
+    assert "2 GitHub accounts" in together and "Streak: 7 days" in together
+    assert "• Personal: 1 today, 🔥 3" in together and "• Work &lt;x&gt;: 4 today, 🔥 2" in together
+    await chat.press("Sync now")
+    assert sent == [("/api/v1/integrations/connections/sync-all/", b'{"provider":"github"}')]
+    assert "started" in chat.alert
+    one = await chat.press("Work")
+    assert "🐙 <b>Work &lt;x&gt;</b>" in one and "By account" not in one
+    assert "2 GitHub accounts" in await chat.press("All accounts")
+
+
+async def test_connected_accounts(talk):
+    def connection(name, status, error=""):
+        return {
+            "name": name,
+            "status": status,
+            "last_error": error,
+            "is_syncing": False,
+            "last_synced_at": "2026-03-10T10:00:00Z",
+        }
+
+    google = [
+        connection("Personal", "connected"),
+        connection("Work", "needs_reauth", "Connect it again."),
+        connection("Old", "disconnected"),
+    ]
+    providers = [
+        {"name": "Google", "connect_method": "oauth", "connections": google},
+        {"name": "Notion", "connect_method": "token", "connections": []},
+    ]
+
+    def handler(request):
+        if request.method == "POST":
+            return httpx.Response(202, json={"started": 0})
+        return httpx.Response(200, json=ME if request.url.path.endswith("/me/") else providers)
+
+    chat = talk(handler)
+    text = await chat.say("/accounts")
+    assert "🟢 Personal: 10 Mar 2026, 15:00" in text and "🔴 Work" in text and "Connect it again." in text
+    assert "Old" not in text and "Notion" not in text
+    await chat.press("Sync all")
+    assert "Nothing to sync" in chat.alert

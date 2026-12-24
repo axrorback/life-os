@@ -9,6 +9,7 @@ import { Badge, Empty, Loaded, Page, Pager, Panel } from '@/components/layout'
 import { Button } from '@/components/ui/button'
 import { Confirm, Dialog } from '@/components/ui/dialog'
 import { Field, Input, Select, Textarea } from '@/components/ui/form'
+import { AccountSelect } from '@/features/accounts'
 import { ProjectSelect } from '@/features/projects'
 import { useAction } from '@/lib/actions'
 import { formatDay, formatDuration, localDay, localTime, zonedToIso } from '@/lib/dates'
@@ -19,7 +20,7 @@ type Activity = Schema<'Activity'>
 
 export const SOURCES: Record<Activity['source'], string> = {
   manual: 'Web app', telegram: 'Telegram bot', github: 'GitHub', google_calendar: 'Google Calendar', gmail: 'Gmail', email: 'Email',
-  google_search: 'Google Search', browser: 'Browser', task: 'Tasks', habit: 'Habits', project: 'Projects',
+  google_search: 'Google Search', browser: 'Browser history', browser_extension: 'Browser extension', wakatime: 'WakaTime', notion: 'Notion', webhook: 'Webhook', task: 'Tasks', habit: 'Habits', project: 'Projects',
 }
 const MANUAL_TYPES = { general: 'General', work: 'Work', study: 'Study', meeting: 'Meeting', note: 'Note' }
 
@@ -76,13 +77,13 @@ function ActivityForm({ activity, close }: { activity?: Activity; close: () => v
 export function ActivityPage() {
   const { timezone } = useUser()
   const picker = useRange('week')
-  const [filters, setFilters] = useState({ source: '', project: '', category: '', origin: '', search: '' })
+  const [filters, setFilters] = useState({ source: '', account: '', project: '', category: '', origin: '', search: '' })
   const [page, setPage] = useState(1)
   const [editing, setEditing] = useState<Activity | 'new'>()
   const change = (name: keyof typeof filters) => (event: { target: { value: string } }) => { setFilters({ ...filters, [name]: event.target.value }); setPage(1) }
   const query = {
     ...picker.range, page, page_size: 50,
-    ...(filters.source && { source: [filters.source as Activity['source']] }), ...(filters.project && { project: filters.project }),
+    ...(filters.source && { source: [filters.source as Activity['source']] }), ...(filters.account && { account: filters.account }), ...(filters.project && { project: filters.project }),
     ...(filters.category && { category: filters.category }), ...(filters.origin && { is_automatic: filters.origin === 'automatic' }), ...(filters.search && { search: filters.search }),
   }
   const list = useQuery({ queryKey: ['activity', query], queryFn: () => call(api.GET('/api/v1/activity/', { params: { query } })), placeholderData: (previous) => previous })
@@ -94,9 +95,10 @@ export function ActivityPage() {
       <Panel>
         <div className="grid gap-3 border-b pb-4">
           <RangePicker state={{ ...picker, setRange: (range) => { picker.setRange(range); setPage(1) } }} />
-          <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-2 lg:grid-cols-6">
             <Input type="search" aria-label="Search" placeholder="Search" value={filters.search} onChange={change('search')} className="col-span-2 lg:col-span-1" />
             <Select aria-label="Source" value={filters.source} onChange={change('source')}><option value="">All sources</option>{Object.entries(SOURCES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
+            <AccountSelect value={filters.account} onChange={change('account')} />
             <ProjectSelect aria-label="Project" emptyLabel="All projects" value={filters.project} onChange={change('project')} />
             <Select aria-label="Origin" value={filters.origin} onChange={change('origin')}><option value="">Any origin</option><option value="automatic">Collected</option><option value="manual">Entered</option></Select>
             <Input aria-label="Category" placeholder="Category" value={filters.category} onChange={change('category')} />
@@ -119,6 +121,7 @@ export function ActivityPage() {
                           {a.description && <p className="line-clamp-2 text-sm break-words text-muted-foreground">{a.description}</p>}
                           <p className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
                             <Badge tone={a.is_automatic ? 'neutral' : 'info'}>{SOURCES[a.source]}</Badge>
+                            {a.accounts.map((account) => <span key={account.id}>{account.name}</span>)}
                             {a.project_name && <span>{a.project_name}</span>}
                             {a.category && <span>{a.category}</span>}
                             {a.duration_seconds && <span>{formatDuration(a.duration_seconds)}</span>}

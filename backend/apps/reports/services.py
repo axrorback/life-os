@@ -11,7 +11,7 @@ from apps.activity.models import Activity
 from apps.analytics.services import combine, daily_metrics, distribution, readable_granularity, timeseries
 from apps.core.dates import DateRange, month_end, user_now, user_today, week_start
 from apps.core.exceptions import DomainError
-from apps.github.models import Commit
+from apps.github.services import commits_between
 from apps.habits.models import Goal, Habit
 from apps.habits.services import HabitHistory, completion, streak
 from apps.planning.models import Plan
@@ -106,7 +106,6 @@ def collect(user, period: DateRange) -> dict:
         .order_by("date")
     )
     planned = [{"plan": plan, **performance(plan)} for plan in plans]
-    commits = Commit.objects.filter(repository__user=user, authored_at__gte=start, authored_at__lt=end)
     notes = [
         *({"date": p.date, "source": "Day review", "text": p.review_note} for p in plans if p.review_note),
         *(
@@ -142,7 +141,7 @@ def collect(user, period: DateRange) -> dict:
         "prayers": [{**row, "streak": streaks[row["prayer"]]} for row in prayer_stats["prayers"]],
         "prayer_rate": prayer_stats["rate"],
         "qazo_total": sum(row["balance"] for row in qazo_balance(user).values()),
-        "commits_total": commits.count(),
+        "commits_total": commits_between(user, period),
         "distribution": distribution(user, period),
         "plans": [row for row in planned if row["planned"]][:LIST_LIMIT],
         "goals": Goal.objects.filter(user=user).filter(

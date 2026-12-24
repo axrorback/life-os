@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from django.db import transaction
 from django.utils import timezone
@@ -13,13 +13,14 @@ GENERATE_AHEAD = timedelta(days=1)
 
 
 @transaction.atomic
-def set_status(task: Task, status: str) -> Task:
-    """The only way a task changes status: keeps completed_at and the timeline consistent."""
+def set_status(task: Task, status: str, *, completed_at: datetime | None = None) -> Task:
+    """The only way a task changes status: keeps completed_at and the timeline consistent.
+    ``completed_at`` is for a task that was completed earlier, in another service."""
     was_done = task.status == Task.Status.DONE
     is_done = status == Task.Status.DONE
     task.status = status
     if is_done and not was_done:
-        task.completed_at = timezone.now()
+        task.completed_at = completed_at or timezone.now()
     elif not is_done:
         task.completed_at = None
     task.save()
@@ -36,6 +37,12 @@ def set_status(task: Task, status: str) -> Task:
     elif was_done:
         remove_event(task.user, Activity.Source.TASK, f"task:{task.pk}")
     return task
+
+
+def delete_task(task: Task) -> None:
+    """Delete a task together with its entry on the timeline."""
+    remove_event(task.user, Activity.Source.TASK, f"task:{task.pk}")
+    task.delete()
 
 
 def occurs_on(rule: RecurringTask, day: date) -> bool:

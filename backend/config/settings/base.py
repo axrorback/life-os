@@ -152,6 +152,7 @@ REST_FRAMEWORK = {
         "user": env("THROTTLE_USER", "600/min"),
         "login": env("THROTTLE_LOGIN", "10/min"),
         "sync": env("THROTTLE_SYNC", "12/min"),
+        "incoming": env("THROTTLE_INCOMING", "120/min"),
     },
     # nginx is the one proxy in front of gunicorn; add one per extra reverse proxy.
     "NUM_PROXIES": env_int("NUM_PROXIES", 1),
@@ -177,6 +178,7 @@ SPECTACULAR_SETTINGS = {
         "TaskStatusEnum": "apps.tasks.models.Task.Status",
         "ReportStatusEnum": "apps.reports.models.Report.Status",
         "BackupStatusEnum": "apps.backups.models.Backup.Status",
+        "ConnectionStatusEnum": "apps.integrations.models.Connection.Status",
         "ActivityTypeEnum": "apps.activity.models.Activity.Type",
         "FileKindEnum": "apps.files.models.File.Kind",
         "FileStatusEnum": "apps.files.models.File.Status",

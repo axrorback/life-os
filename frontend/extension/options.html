@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MyLife OS time on sites</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Time on sites</h1>
+      <p>Only the sites you list here are seen. MyLife OS gets the site’s name and the time, never the page or its address.</p>
+
+      <section>
+        <h2>Your server</h2>
+        <form id="connection">
+          <label>Address <input id="server" type="url" required placeholder="https://life.example.com" /></label>
+          <label>Key <input id="key" type="password" autocomplete="off" required placeholder="mlo_…" /></label>
+          <p class="note">Create the key in MyLife OS under Integrations → Browser extension.</p>
+          <button>Save and test</button>
+          <p id="connection-status" role="status"></p>
+        </form>
+      </section>
+
+      <section>
+        <h2>Sites</h2>
+        <form id="add"><input id="site" aria-label="Site" required placeholder="github.com" /><button>Allow site</button></form>
+        <p id="site-status" role="alert"></p>
+        <ul id="sites"></ul>
+      </section>
+    </main>
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

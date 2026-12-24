@@ -110,6 +110,7 @@ function TaskRow({ task, showProject, onEdit }: { task: Task; showProject: boole
         <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground empty:hidden">
           {task.due_date && <span className={cn(overdue && 'text-destructive')}>{overdue ? 'Overdue since ' : ''}{formatDay(task.due_date)}{task.due_time && `, ${clock(task.due_time)}`}</span>}
           {showProject && task.project && <Link to={`/projects/${task.project}`} className="hover:underline">{task.project_name}</Link>}
+          {task.account_name && (task.external_url?.startsWith('https://') ? <a href={task.external_url} target="_blank" rel="noreferrer" className="hover:underline">{task.account_name}</a> : <span>{task.account_name}</span>)}
           {task.status === 'in_progress' && <Badge tone="info">In progress</Badge>}
         </p>
       </div>

@@ -7,6 +7,7 @@ from apps.analytics.services import snapshot_missing
 from apps.github.models import ContributionDay
 from apps.habits.models import Habit
 from apps.habits.services import log_entry
+from apps.integrations.models import Connection
 from apps.reports.models import Report
 from apps.reports.services import create_scheduled, file_path
 from apps.reports.tasks import recover_stuck
@@ -29,8 +30,9 @@ def data(user):
     set_status(done, "done")
     habit = Habit.objects.create(user=user, name="Oʻqish / Чтение", start_date=date(2026, 3, 9))
     log_entry(habit, date(2026, 3, 10), 1)
-    ContributionDay.objects.create(user=user, date=date(2026, 3, 10), count=4)
-    ContributionDay.objects.create(user=user, date=date(2024, 7, 1), count=9)
+    github = Connection.objects.create(user=user, provider="github", account_id="1")
+    ContributionDay.objects.create(user=user, connection=github, date=date(2026, 3, 10), count=4)
+    ContributionDay.objects.create(user=user, connection=github, date=date(2024, 7, 1), count=9)
 
 
 def test_dashboard_reports_real_numbers(api, data):

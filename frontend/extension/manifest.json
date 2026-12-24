@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "MyLife OS time on sites",
+  "description": "Sends the time you spend on the sites you choose to your own MyLife OS server.",
+  "version": "1.0.0",
+  "minimum_chrome_version": "120",
+  "permissions": ["alarms", "idle", "storage"],
+  "optional_host_permissions": ["*://*/*"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "options_page": "options.html",
+  "action": { "default_title": "MyLife OS" },
+  "icons": { "128": "icon.png" }
+}

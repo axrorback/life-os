@@ -83,3 +83,17 @@ class Task(OwnedModel):
 
     def __str__(self):
         return self.title
+
+
+class TaskLink(OwnedModel):
+    """Where an imported task comes from. ``task`` is null once you deleted it here, which is how the
+    next sync knows not to bring it back."""
+
+    connection = models.ForeignKey("integrations.Connection", on_delete=models.CASCADE, related_name="+")
+    external_id = models.CharField(max_length=255)
+    url = models.URLField(max_length=1000, blank=True)
+    remote_updated_at = models.DateTimeField()
+    task = models.OneToOneField(Task, null=True, on_delete=models.SET_NULL, related_name="link")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["connection", "external_id"], name="uniq_task_link")]

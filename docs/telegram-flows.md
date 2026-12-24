@@ -27,12 +27,13 @@ The code works once and expires after a few minutes. Anyone else who writes to t
 | `/plan` | Today, tomorrow, this week, next week |
 | `/habits` | Checklist with +1, +5, +10 for quantities |
 | `/prayers` | Times, on time, late, missed, qazo, month statistics |
-| `/github` | Contributions, streak, repositories |
+| `/github` | Contributions, streak, repositories; all accounts together or one of them |
 | `/projects` | Progress and notes |
 | `/activity` | Timeline, add an entry |
 | `/reports` | Create and receive PDFs |
 | `/save` | Save photos, videos and files, see below |
 | `/files` | Saved files. `/files word` searches |
+| `/accounts` | Connected accounts, their last sync and problems, sync all |
 | `/settings` | **Uptime**, notifications and their times, test message |
 | `/cancel` | Leave the current step |
 
